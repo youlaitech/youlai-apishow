@@ -7,26 +7,16 @@
  */
 import { ref, computed, defineAsyncComponent } from "vue";
 import type { OpenAPIDocument, Operation, Schema } from "../types/openapi";
-import {
-  getSchemaType,
-  getSchemaExample,
-  getMediaTypeExample,
-  generateExampleJson,
-} from "../api/openapi";
+import { getMediaTypeExample, generateExampleJson } from "../api/openapi";
 import { highlightJson, highlightJsonWithComments } from "../utils/json-highlight";
 import { getSchemaCommentMap } from "../utils/schema-comments";
 import { copyWithFeedback as copyText } from "../utils/copy";
-import { authValues } from "../stores/auth";
 import { activeHeaderCount, headerRecord } from "../stores/headers";
-import {
-  resolveBaseUrl,
-  securityNamesOf,
-  buildAuthHeaders,
-  buildAuthQuery,
-  formatExample,
-} from "../utils/request";
+import { resolveBaseUrl, formatExample } from "../utils/request";
+import { useApiOperation } from "../composables/useApiOperation";
 import SchemaView from "./SchemaView.vue";
 import RequestCodePanel from "./RequestCodePanel.vue";
+import ExportIcon from "./ExportIcon.vue";
 
 const DebugDrawer = defineAsyncComponent(() => import("./DebugDrawer.vue"));
 
@@ -47,46 +37,19 @@ const emit = defineEmits<{
   (e: "export"): void;
 }>();
 
-/* ===================== 文档派生数据 ===================== */
-
-interface ParamInfo {
-  name: string;
-  in: string;
-  required: boolean;
-  description: string;
-  type: string;
-  example: unknown;
-}
-
-const params = computed<ParamInfo[]>(() =>
-  (props.operation.parameters || []).map((p) => ({
-    name: p.name,
-    in: p.in,
-    // 路径参数天然必填，不依赖文档是否正确标注 required
-    required: p.in === "path" || !!p.required,
-    description: p.description || "",
-    type: p.schema ? getSchemaType(p.schema, props.doc) : "string",
-    example: p.example ?? getSchemaExample(p.schema) ?? "",
-  }))
-);
-
-const pathParams = computed(() => params.value.filter((p) => p.in === "path"));
-const queryParams = computed(() => params.value.filter((p) => p.in === "query"));
-const headerParams = computed(() => params.value.filter((p) => p.in === "header"));
-// 浏览器禁止脚本设置 Cookie 请求头，cookie 参数仅展示
-const cookieParams = computed(() => params.value.filter((p) => p.in === "cookie"));
-
-const requestBody = computed(() => {
-  const rb = props.operation.requestBody;
-  const json = rb?.content?.["application/json"];
-  if (!json?.schema) return null;
-  return {
-    required: rb?.required || false,
-    description: rb?.description || "",
-    schema: json.schema as Schema,
-    example: getMediaTypeExample(json),
-  };
-});
+const {
+  params,
+  pathParams,
+  queryParams,
+  headerParams,
+  cookieParams,
+  requestBody,
+  hasBody,
+  securityNames,
+  authHeaders,
+  authQuery,
+  authorizedCount,
+} = useApiOperation(props);
 
 const responses = computed(() => {
   const r = props.operation.responses;
@@ -104,10 +67,6 @@ const compactResponses = computed(
   () => responses.value.length > 1 && responses.value.every((resp) => !resp.schema && !formatExample(resp.example))
 );
 
-const hasBody = computed(() => !!requestBody.value && ["post", "put", "patch"].includes(props.method));
-
-/* ===================== 请求地址 ===================== */
-
 const baseUrl = computed(() => resolveBaseUrl(props.doc));
 
 // 路径分段：高亮 {param}
@@ -117,16 +76,6 @@ const pathSegments = computed(() =>
     .filter(Boolean)
     .map((text) => ({ text, isParam: /^\{.+\}$/.test(text) }))
 );
-
-/* ===================== 授权 ===================== */
-
-const securityNames = computed(() => securityNamesOf(props.operation, props.doc));
-const securitySchemes = computed(() => props.doc.components?.securitySchemes || {});
-const authHeaders = computed(() => buildAuthHeaders(securityNames.value, securitySchemes.value, authValues.value));
-const authQuery = computed(() => buildAuthQuery(securityNames.value, securitySchemes.value, authValues.value));
-const authorizedCount = computed(() => securityNames.value.filter((n) => authValues.value[n]).length);
-
-/* ===================== 示例 cURL（文档示例值，非调试值） ===================== */
 
 const bodyExampleText = computed(() => {
   if (!requestBody.value) return "";
@@ -174,8 +123,6 @@ const exampleHeaders = computed<Record<string, string>>(() => {
   return headers;
 });
 
-/* ===================== 视图状态 ===================== */
-
 const debugOpen = ref(false);
 const debugMounted = ref(false);
 const bodyView = ref<"example" | "schema">("example");
@@ -209,7 +156,7 @@ function statusClass(code: string): string {
         <div class="ep-head-actions">
           <el-tooltip content="导出接口文档" placement="top">
             <button class="ad-icon-btn" aria-label="导出接口文档" @click="emit('export')">
-              <el-icon><Download /></el-icon>
+              <ExportIcon size="16px" />
             </button>
           </el-tooltip>
           <el-tooltip content="复制路径" placement="top">
@@ -427,7 +374,7 @@ function statusClass(code: string): string {
 .card-head { display: flex; align-items: center; gap: 9px; padding: 16px 20px; border-bottom: 1px solid var(--ad-border-soft); }
 .card-title { font-size: var(--ad-fs-card-title); font-weight: 600; margin: 0; color: var(--ad-text); letter-spacing: -0.01em; }
 .card-count { font-size: var(--ad-fs-aux); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ad-text-tertiary); background: var(--ad-bg-subtle); border-radius: var(--ad-radius-pill); padding: 1px 9px; line-height: 16px; }
-.ct-badge { font-size: var(--ad-fs-aux); font-family: var(--ad-font-mono); color: var(--ad-text-tertiary); background: var(--ad-bg-subtle); border-radius: var(--ad-radius-sm); padding: 1px 7px; }
+.ct-badge { padding: 1px 7px; }
 .card-head-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .card-body { padding: 20px; }
 .card-body.is-flush { padding: 0; }
@@ -457,7 +404,7 @@ function statusClass(code: string): string {
 .global-state { font-size: 11px; font-weight: 600; color: var(--ad-text-tertiary); background: var(--ad-bg-inset); border-radius: var(--ad-radius-pill); padding: 1px 8px; line-height: 15px; }
 .global-state.is-on { color: var(--ad-primary); background: var(--ad-primary-soft); }
 .global-hint { flex: 1; min-width: 200px; font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); line-height: 1.5; }
-.link-btn { display: inline-flex; align-items: center; gap: 2px; font-size: var(--ad-fs-aux); font-weight: 600; color: var(--ad-primary); background: transparent; border: none; cursor: pointer; padding: 2px 6px; border-radius: var(--ad-radius-sm); }
+.link-btn { gap: 2px; font-size: var(--ad-fs-aux); }
 .link-btn:hover { background: var(--ad-primary-soft); }
 .link-btn .el-icon { font-size: 11px; }
 
@@ -466,13 +413,10 @@ function statusClass(code: string): string {
 .mini-seg button { min-width: 52px; height: 24px; padding: 0 12px; font-size: var(--ad-fs-aux); font-weight: 500; color: var(--ad-text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: background var(--ad-duration), color var(--ad-duration); }
 .mini-seg button.active { color: var(--ad-primary); background: var(--ad-bg); box-shadow: var(--ad-shadow-sm); font-weight: 600; }
 
-/* 工具条 / 代码块 */
-.editor-toolbar { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
-.tool-btn { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; font-size: var(--ad-fs-aux); font-weight: 500; color: var(--ad-text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: color var(--ad-duration), background var(--ad-duration); }
-.tool-btn:hover { color: var(--ad-primary); background: var(--ad-hover); }
+/* 编辑器提示 / 代码块 */
 .editor-hint { margin-left: auto; font-size: 11px; color: var(--ad-text-tertiary); }
 .editor-hint.left { margin-left: 0; margin-right: auto; }
-.resp-pre { margin: 0; padding: 14px 16px; background: var(--ad-bg-code); border: 1px solid var(--ad-border-soft); border-radius: var(--ad-radius); font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); line-height: 1.7; color: var(--ad-text); white-space: pre-wrap; word-break: break-word; max-height: 440px; overflow: auto; }
+.resp-pre { padding: 14px 16px; background: var(--ad-bg-code); border: 1px solid var(--ad-border-soft); border-radius: var(--ad-radius); max-height: 440px; overflow: auto; }
 
 /* 响应定义 */
 .doc-resp { padding: 12px 0; border-bottom: 1px solid var(--ad-border-soft); }

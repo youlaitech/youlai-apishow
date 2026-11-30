@@ -96,8 +96,6 @@ const code = computed(() =>
 .rcp-bar { display: flex; align-items: stretch; flex-shrink: 0; padding: 0 12px; border-bottom: 1px solid var(--ad-border-soft); }
 .rcp-bar .ad-tabs { flex: 1; min-width: 0; }
 .rcp-copy { align-self: center; flex-shrink: 0; margin-left: 8px; }
-.tool-btn { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; font-size: var(--ad-fs-aux); font-weight: 500; color: var(--ad-text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: color var(--ad-duration), background var(--ad-duration); }
-.tool-btn:hover { color: var(--ad-primary); background: var(--ad-hover); }
 
 .rcp-code {
   margin: 0; padding: 14px 16px; background: var(--ad-bg-code);

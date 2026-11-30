@@ -1,5 +1,5 @@
 import type { OpenAPIDocument, Schema } from "../types/openapi";
-import type { ApiItem } from "./api-grouping";
+import type { ApiGroup, ApiItem } from "./api-grouping";
 import { getMediaTypeExample } from "../api/openapi";
 import { formatExample } from "./request";
 
@@ -179,6 +179,13 @@ function toExportApi(item: ApiItem, doc: OpenAPIDocument | null, baseUrl: string
   };
 }
 
+/**
+ * 生成接口的唯一标识，用于导出范围匹配
+ */
+export function apiKey(method: string, path: string): string {
+  return `${method.toUpperCase()} ${path}`;
+}
+
 export interface ExportScope {
   /** 只导出指定分组的接口；空数组表示全部 */
   tags?: string[];
@@ -191,7 +198,7 @@ export interface ExportScope {
  */
 export function buildExportDocument(
   doc: OpenAPIDocument,
-  groups: Array<{ tag: string; index: string; name: string; apis: ApiItem[]; entries: Array<{ kind: "api"; api: ApiItem } | { kind: "subgroup"; name: string; apis: ApiItem[] }> }>,
+  groups: ApiGroup[],
   baseUrl: string,
   scope: ExportScope = {}
 ): ExportDocument {
@@ -206,7 +213,7 @@ export function buildExportDocument(
     for (const entry of group.entries) {
       const items = entry.kind === "api" ? [entry.api] : entry.apis;
       const apis = items
-        .filter((item) => !apiSet.size || apiSet.has(`${item.method.toUpperCase()} ${item.path}`))
+        .filter((item) => !apiSet.size || apiSet.has(apiKey(item.method, item.path)))
         .map((item) => toExportApi(item, doc, baseUrl));
       if (!apis.length) continue;
       apiCount += apis.length;

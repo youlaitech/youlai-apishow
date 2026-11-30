@@ -5,32 +5,27 @@
  * 文档主视图保持只读；点击「调试」从右侧展开本抽屉，采用「请求 / 响应」上下分栏：
  * - 上半区：Params / Body / Headers / Auth / Cookie 页签，鉴权与参数可编辑；
  * - 下半区：响应体 / 响应头 / 实际请求，响应区占满剩余高度，不再嵌套滚动条；
- * - 分隔条可拖拽调整比例，双击复位；「实际请求」展示本次真实发送的 URL、请求头与 body。
- * 请求头优先级：Content-Type → 全局请求头 → 接口 Header → 授权头。
+ * - 分隔条可拖拽调整比例，双击复位；「实际请求」展示本次真实发送的 URL、请求头与 body
+ * 请求头优先级：Content-Type → 全局请求头 → 接口 Header → 授权头
  */
 import { ref, computed, reactive, watch, onMounted, onUnmounted, nextTick } from "vue";
 import axios from "axios";
 import { ElMessage } from "element-plus";
-import type { OpenAPIDocument, Operation, Schema } from "../types/openapi";
-import { getSchemaType, getSchemaExample, getMediaTypeExample, generateExampleJson } from "../api/openapi";
+import type { OpenAPIDocument, Operation } from "../types/openapi";
+import { generateExampleJson, generateRealisticExample } from "../api/openapi";
+import { generateRealisticValue } from "../utils/mock-values";
 import { highlightJson } from "../utils/json-highlight";
 import { copyWithFeedback as copyText } from "../utils/copy";
 import { getSchemaCommentMap } from "../utils/schema-comments";
 import { trapTabKey } from "../utils/focus-trap";
 import SchemaJsonEditor from "./SchemaJsonEditor.vue";
 import RequestCodePanel from "./RequestCodePanel.vue";
+import MockValueDropdown from "./MockValueDropdown.vue";
 import { authValues, setAuthValue } from "../stores/auth";
 import { customHeaders, headerRecord } from "../stores/headers";
 import { saveDebugHistory } from "../stores/debug-history";
-import {
-  securityNamesOf,
-  isSecretScheme,
-  buildAuthHeaders,
-  buildAuthQuery,
-  statusTextOf,
-  statusTypeOf,
-  formatBytes,
-} from "../utils/request";
+import { isSecretScheme, statusTextOf, statusTypeOf, formatBytes } from "../utils/request";
+import { useApiOperation, type ParamInfo } from "../composables/useApiOperation";
 
 const props = defineProps<{
   open: boolean;
@@ -46,34 +41,27 @@ const emit = defineEmits<{
   (e: "open-settings", tab?: "auth" | "headers" | "base"): void;
 }>();
 
-/* ===================== 参数行 ===================== */
-
 interface Row {
   key: string;
   value: string;
   enabled: boolean;
   required: boolean;
+  /** 参数类型、说明与示例，用于一键生成按语义填值 */
+  type?: string;
+  description?: string;
+  example?: unknown;
 }
 
-interface ParamInfo {
-  name: string;
-  in: string;
-  required: boolean;
-  description: string;
-  type: string;
-  example: unknown;
-}
-
-const params = computed<ParamInfo[]>(() =>
-  (props.operation.parameters || []).map((p) => ({
-    name: p.name,
-    in: p.in,
-    required: p.in === "path" || !!p.required,
-    description: p.description || "",
-    type: p.schema ? getSchemaType(p.schema, props.doc) : "string",
-    example: p.example ?? getSchemaExample(p.schema) ?? "",
-  }))
-);
+const {
+  params,
+  requestBody,
+  hasBody,
+  securityNames,
+  securitySchemes,
+  authHeaders,
+  authQuery,
+  authorizedCount,
+} = useApiOperation(props);
 
 function initialValue(p: ParamInfo): string {
   const ex = p.example;
@@ -81,7 +69,7 @@ function initialValue(p: ParamInfo): string {
   return typeof ex === "object" ? JSON.stringify(ex) : String(ex);
 }
 function toRow(p: ParamInfo): Row {
-  return { key: p.name, value: initialValue(p), enabled: true, required: p.required };
+  return { key: p.name, value: initialValue(p), enabled: true, required: p.required, type: p.type, description: p.description, example: p.example };
 }
 
 const pathRows = ref<Row[]>([]);
@@ -89,17 +77,6 @@ const queryRows = ref<Row[]>([]);
 const headerRows = ref<Row[]>([]);
 const cookieRows = ref<Row[]>([]);
 
-const requestBody = computed(() => {
-  const rb = props.operation.requestBody;
-  const json = rb?.content?.["application/json"];
-  if (!json?.schema) return null;
-  return {
-    required: rb?.required || false,
-    schema: json.schema as Schema,
-    example: getMediaTypeExample(json),
-  };
-});
-const hasBody = computed(() => !!requestBody.value && ["post", "put", "patch"].includes(props.method));
 const schemaComments = computed(() =>
   requestBody.value ? getSchemaCommentMap(requestBody.value.schema, props.doc) : {}
 );
@@ -112,6 +89,39 @@ function resetBody() {
   requestBodyText.value = example !== undefined
     ? JSON.stringify(example, null, 2)
     : generateExampleJson(requestBody.value?.schema, props.doc);
+}
+
+/**
+ * 按字段名语义生成带真实值的请求体示例
+ */
+function autoGenerateBody() {
+  if (!requestBody.value?.schema) {
+    ElMessage.warning("该接口未定义请求体结构");
+    return;
+  }
+  requestBodyText.value = generateRealisticExample(requestBody.value.schema, props.doc);
+  ElMessage.success("已生成示例数据，可继续编辑");
+}
+
+/**
+ * 按参数名与说明为路径及 Query 参数生成示例值
+ */
+function autoGenerateParams() {
+  const rows = [...pathRows.value, ...queryRows.value];
+  const named = rows.filter((row) => row.key.trim());
+  if (!named.length) {
+    ElMessage.warning("请先添加参数名");
+    return;
+  }
+  for (const row of named) {
+    // 优先使用接口文档声明的示例值，如 pageNum=1、pageSize=10
+    const value = row.example !== undefined && row.example !== null && row.example !== ""
+      ? row.example
+      : generateRealisticValue(row.key, row.type || "string", row.description);
+    row.value = typeof value === "object" ? JSON.stringify(value) : String(value);
+    row.enabled = true;
+  }
+  ElMessage.success(`已为 ${named.length} 个参数生成示例值`);
 }
 
 /** 本次真实发送的请求快照，供「实际请求」页签生成代码 */
@@ -138,10 +148,6 @@ function initRows() {
   requestTab.value = hasBody.value && !params.value.length ? "body" : "params";
 }
 
-/* ===================== 鉴权 ===================== */
-
-const securityNames = computed(() => securityNamesOf(props.operation, props.doc));
-const securitySchemes = computed(() => props.doc.components?.securitySchemes || {});
 const authDraft = reactive<Record<string, string>>({});
 
 function initAuthDraft() {
@@ -161,12 +167,6 @@ function authPlaceholder(name: string): string {
 function saveAuth(name: string) {
   setAuthValue(name, (authDraft[name] || "").trim());
 }
-
-const authHeaders = computed(() => buildAuthHeaders(securityNames.value, securitySchemes.value, authValues.value));
-const authQuery = computed(() => buildAuthQuery(securityNames.value, securitySchemes.value, authValues.value));
-const authorizedCount = computed(() => securityNames.value.filter((n) => authValues.value[n]).length);
-
-/* ===================== 最终请求 ===================== */
 
 const finalUrl = computed(() => {
   let url = props.path;
@@ -197,8 +197,6 @@ const allHeaders = computed<Record<string, string>>(() => {
 });
 
 const enabledGlobals = computed(() => customHeaders.value.filter((h) => h.enabled && h.key.trim()));
-
-/* ===================== 发送与响应 ===================== */
 
 const sending = ref(false);
 const sendBtnRef = ref<HTMLButtonElement>();
@@ -249,6 +247,18 @@ function cancelRequest() {
   stopRequest();
 }
 
+/**
+ * 记录本次调试请求的状态，供历史列表展示
+ */
+function recordHistory(status: number) {
+  saveDebugHistory({
+    method: props.method.toUpperCase(),
+    path: props.path,
+    status,
+    time: new Date().toLocaleTimeString(),
+  });
+}
+
 async function sendRequest() {
   if (sending.value) return;
   clearResponse();
@@ -269,20 +279,23 @@ async function sendRequest() {
       controller.abort();
     }
   }, REQUEST_TIMEOUT_MS);
-  // 先记录实际请求，超时 / 网络失败时也能看到当时发出去的内容
-  sentRequest.value = {
+  const request = {
     method: props.method,
     url: finalUrl.value,
     headers: { ...allHeaders.value },
-    body: hasBody.value ? requestBodyText.value : undefined,
+    data: hasBody.value ? requestBodyText.value : undefined,
+  };
+  // 先记录实际请求，超时 / 网络失败时也能看到当时发出去的内容
+  sentRequest.value = {
+    method: request.method,
+    url: request.url,
+    headers: request.headers,
+    body: request.data,
   };
   const startTime = performance.now();
   try {
     const res = await axios.request({
-      method: props.method,
-      url: finalUrl.value,
-      headers: allHeaders.value,
-      data: hasBody.value ? requestBodyText.value : undefined,
+      ...request,
       validateStatus: () => true,
       signal: controller.signal,
     });
@@ -294,12 +307,7 @@ async function sendRequest() {
     responseTab.value = "body";
     // 首次拿到响应且用户未手动拖过分隔条：响应区自动多分一些高度
     if (!splitTouched.value) splitPct.value = SPLIT_AFTER_SEND;
-    saveDebugHistory({
-      method: props.method.toUpperCase(),
-      path: props.path,
-      status: res.status,
-      time: new Date().toLocaleTimeString(),
-    });
+    recordHistory(res.status);
   } catch (e: any) {
     if (requestId !== responseRequestId) return;
     const canceled = axios.isCancel(e) || e?.code === "ERR_CANCELED";
@@ -310,12 +318,7 @@ async function sendRequest() {
         responseHeaders.value = "";
         responseBody.value = `请求超时（${REQUEST_TIMEOUT_MS / 1000} 秒）`;
         if (!splitTouched.value) splitPct.value = SPLIT_AFTER_SEND;
-        saveDebugHistory({
-          method: props.method.toUpperCase(),
-          path: props.path,
-          status: 0,
-          time: new Date().toLocaleTimeString(),
-        });
+        recordHistory(0);
       } else {
         ElMessage.info("请求已取消");
       }
@@ -325,12 +328,7 @@ async function sendRequest() {
     responseStatus.value = 0;
     responseBody.value = e.message || "请求失败";
     if (!splitTouched.value) splitPct.value = SPLIT_AFTER_SEND;
-    saveDebugHistory({
-      method: props.method.toUpperCase(),
-      path: props.path,
-      status: 0,
-      time: new Date().toLocaleTimeString(),
-    });
+    recordHistory(0);
   } finally {
     if (requestAbort === controller) requestAbort = null;
     if (requestTimer !== undefined) {
@@ -360,8 +358,6 @@ function formatRequestBody() {
     ElMessage.error("JSON 格式有误，无法格式化");
   }
 }
-
-/* ===================== 页签 ===================== */
 
 type RequestTab = "params" | "body" | "headers" | "auth" | "cookie";
 const requestTab = ref<RequestTab>("params");
@@ -410,8 +406,6 @@ const copyTarget = computed(() => {
   return "";
 });
 const copyTip = computed(() => (responseTab.value === "body" ? "响应体已复制" : "响应头已复制"));
-
-/* ===================== 上下分栏 ===================== */
 
 const SPLIT_KEY = "apishow-debug-split";
 const SPLIT_DEFAULT = 50;
@@ -479,8 +473,6 @@ function nudgeSplit(delta: number) {
   splitPct.value = clampPct(splitPct.value + delta);
   persistSplit();
 }
-
-/* ===================== 生命周期 ===================== */
 
 const drawerRef = ref<HTMLElement>();
 let returnFocus: HTMLElement | null = null;
@@ -604,7 +596,7 @@ watch(
       </div>
 
       <div ref="mainRef" class="dd-main">
-        <!-- ===== 上半区：请求配置 ===== -->
+        <!-- 上半区：请求配置 -->
         <section class="dd-pane dd-pane--req" :style="{ flexBasis: splitPct + '%' }">
           <div class="dd-tabs" role="tablist" aria-label="请求配置">
             <button
@@ -643,16 +635,21 @@ watch(
                 <div v-for="(row, i) in pathRows" :key="i" class="dd-row is-fixed">
                   <code class="dd-fixed-key">{{ row.key }}<span class="dd-required" title="必填" aria-label="必填">*</span></code>
                   <el-input v-model="row.value" class="dd-val" placeholder="路径参数值" />
+                  <MockValueDropdown v-model="row.value" />
                 </div>
               </div>
 
               <div class="dd-group">
-                <div class="dd-group-title">Query 参数</div>
+                <div class="dd-group-title">
+                  Query 参数
+                  <button type="button" class="tool-btn dd-gen" title="同时为 Path 与 Query 参数生成示例值" @click="autoGenerateParams"><el-icon><Star /></el-icon>自动生成</button>
+                </div>
                 <div v-for="(row, i) in queryRows" :key="i" class="dd-row">
                   <el-checkbox v-model="row.enabled" class="dd-check" :disabled="row.required" />
                   <span class="dd-required" :aria-label="row.required ? '必填' : undefined">{{ row.required ? "*" : "" }}</span>
                   <el-input v-model="row.key" class="dd-key" placeholder="参数名" />
                   <el-input v-model="row.value" class="dd-val" placeholder="参数值" />
+                  <MockValueDropdown v-model="row.value" />
                   <button
                     type="button"
                     class="ad-icon-btn dd-del"
@@ -678,6 +675,9 @@ watch(
             <template v-else-if="requestTab === 'body'">
               <div class="editor-toolbar">
                 <span class="ct-badge">application/json</span>
+                <el-tooltip content="按字段名生成手机号、邮箱等真实示例值" placement="top">
+                  <button type="button" class="tool-btn" @click="autoGenerateBody"><el-icon><Star /></el-icon>自动生成</button>
+                </el-tooltip>
                 <button type="button" class="tool-btn" @click="formatRequestBody"><el-icon><MagicStick /></el-icon>格式化</button>
                 <button type="button" class="tool-btn" @click="resetBody"><el-icon><RefreshLeft /></el-icon>重置示例</button>
                 <button
@@ -719,6 +719,7 @@ watch(
                 <span class="dd-required" :aria-label="row.required ? '必填' : undefined">{{ row.required ? "*" : "" }}</span>
                 <el-input v-model="row.key" class="dd-key" placeholder="Header 名" />
                 <el-input v-model="row.value" class="dd-val" placeholder="Header 值" />
+                <MockValueDropdown v-model="row.value" />
                 <button
                   type="button"
                   class="ad-icon-btn dd-del"
@@ -790,7 +791,7 @@ watch(
           @keydown.down.prevent="nudgeSplit(3)"
         ></div>
 
-        <!-- ===== 下半区：响应 ===== -->
+        <!-- 下半区：响应 -->
         <section class="dd-pane dd-pane--resp">
           <div class="dd-resp-head">
             <template v-if="responseStatus !== null">
@@ -869,7 +870,6 @@ watch(
 </template>
 
 <style scoped>
-/* ===== 抽屉容器 ===== */
 .debug-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(820px, 100vw); display: flex; flex-direction: column; background: var(--ad-bg); border-left: 1px solid var(--ad-border-soft); box-shadow: var(--ad-shadow-pop); z-index: 70; transform: translateX(103%); visibility: hidden; transition: transform 0.28s cubic-bezier(0.32, 0.72, 0.28, 1), visibility 0.28s; }
 .debug-drawer.is-open { transform: translateX(0); visibility: visible; }
 .debug-drawer:focus { outline: none; }
@@ -899,7 +899,6 @@ watch(
 @keyframes dd-spin { to { transform: rotate(360deg); } }
 .is-spin { animation: dd-spin 0.8s linear infinite; }
 
-/* ===== 上下分栏 ===== */
 .dd-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .dd-pane { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .dd-pane--req { flex-grow: 0; flex-shrink: 0; }
@@ -916,14 +915,14 @@ watch(
 .dd-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 40px; height: 3px; transform: translate(-50%, -50%); border-radius: var(--ad-radius-pill); background: var(--ad-border-strong); transition: background var(--ad-duration), width var(--ad-duration); }
 .dd-divider:hover::after, .dd-divider:focus-visible::after, .is-dragging .dd-divider::after { width: 64px; background: var(--ad-primary); }
 
-/* ===== 请求区分组 ===== */
 .dd-group { padding: 2px 0 12px; }
 .dd-group + .dd-group { padding-top: 12px; border-top: 1px dashed var(--ad-border-soft); }
-.dd-group-title { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: var(--ad-fs-secondary); font-weight: 600; color: var(--ad-text); }
+.dd-group-title { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: var(--ad-fs-secondary); font-weight: 600; color: var(--ad-text); }
+.dd-gen { margin-left: auto; }
 .dd-group-tip { font-size: 11px; font-weight: 400; color: var(--ad-text-tertiary); }
 .dd-tip { margin: 10px 0 0; font-size: var(--ad-fs-aux); line-height: 1.6; color: var(--ad-text-tertiary); }
 .dd-empty { display: flex; align-items: center; justify-content: center; height: 76px; margin-top: 8px; font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); border: 1px dashed var(--ad-border); border-radius: var(--ad-radius); }
-.ct-badge { flex-shrink: 0; font-size: var(--ad-fs-aux); font-family: var(--ad-font-mono); font-weight: 500; color: var(--ad-text-tertiary); background: var(--ad-bg-subtle); border-radius: var(--ad-radius-sm); padding: 2px 8px; }
+.ct-badge { flex-shrink: 0; font-weight: 500; padding: 2px 8px; }
 
 /* 鉴权 */
 .dd-auth-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
@@ -953,16 +952,9 @@ watch(
 .gh-chip:hover { background: var(--ad-hover); }
 .gh-key { font-family: var(--ad-font-mono); font-size: 11px; font-weight: 600; color: var(--ad-primary); }
 .gh-val { font-family: var(--ad-font-mono); font-size: 11px; color: var(--ad-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.link-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--ad-primary); background: transparent; border: none; cursor: pointer; padding: 2px 6px; border-radius: var(--ad-radius-sm); vertical-align: middle; }
+.link-btn { margin-left: auto; gap: 4px; font-size: 11px; vertical-align: middle; }
 .link-btn:hover { background: var(--ad-primary-soft-2); }
 
-/* 编辑器工具条 */
-.editor-toolbar { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
-.tool-btn { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; font-size: var(--ad-fs-aux); font-weight: 500; color: var(--ad-text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: color var(--ad-duration), background var(--ad-duration); }
-.tool-btn:hover { color: var(--ad-primary); background: var(--ad-hover); }
-.tool-btn.active { color: var(--ad-primary); background: var(--ad-primary-soft); }
-
-/* ===== 响应区 ===== */
 .dd-resp-head { display: flex; align-items: center; gap: 10px; flex-shrink: 0; height: 41px; padding: 0 12px 0 20px; background: var(--ad-bg); border-bottom: 1px solid var(--ad-border-soft); }
 
 .dd-resp-tabs { flex: 1; min-width: 0; padding: 0; border-bottom: none; background: transparent; }
@@ -977,10 +969,9 @@ watch(
 .dd-resp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .dd-resp-scroll { flex: 1; min-height: 0; overflow: auto; }
 /* 响应体：占满响应区高度，由外层统一滚动，不再嵌套限高 */
-.resp-pre { margin: 0; padding: 12px 20px 16px; font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); line-height: 1.7; color: var(--ad-text); white-space: pre-wrap; word-break: break-word; }
+.resp-pre { padding: 12px 20px 16px; }
 .dd-resp-empty { flex: 1; min-height: 72px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px; font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); }
 
-/* ===== 移动端：全屏 + 遮罩 ===== */
 @media (max-width: 900px) {
   .debug-drawer { width: 100vw; border-left: none; }
   .dd-scrim { display: block; position: fixed; inset: 0; z-index: 65; background: var(--ad-scrim); }

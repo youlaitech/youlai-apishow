@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * 全局设置弹窗：授权、全局请求头、基础设置。
- * 授权凭据默认记住，取消勾选后仅保留在当前标签页。
+ * 全局设置弹窗：授权、全局请求头、基础设置
+ * 授权凭据默认记住，取消勾选后仅保留在当前标签页
  */
 import { ref, reactive, computed, watch, nextTick } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -39,8 +39,6 @@ const tab = ref<Tab>("auth");
 
 // 直接粘贴令牌的输入区默认收起，自动获取失败或没有获取能力时使用
 const manualOpen = ref(false);
-
-/* ===================== 授权 ===================== */
 
 interface SchemeItem {
   name: string;
@@ -110,8 +108,6 @@ const configuredAuthCount = computed(() => Object.keys(authValues.value).length)
 function onRememberAuthChange(value: boolean | string | number) {
   setAuthRemember(Boolean(value));
 }
-
-/* ===================== 一键获取令牌 ===================== */
 
 /**
  * bearer 类方案才提供一键获取：oauth2/openIdConnect/http bearer/apiKey(header)+bearer
@@ -365,8 +361,6 @@ async function fetchNow(item: SchemeItem) {
   }
 }
 
-/* ===================== 全局请求头 ===================== */
-
 const newKey = ref("");
 const newValue = ref("");
 function submitHeader() {
@@ -389,8 +383,6 @@ async function clearAllHeaders() {
   ElMessage.success("已清空全局请求头");
 }
 
-/* ===================== 基础设置 ===================== */
-
 const baseDraft = ref(globalBaseUrl.value);
 function saveBase() {
   setGlobalBaseUrl(baseDraft.value);
@@ -398,8 +390,6 @@ function saveBase() {
 function setTheme(value: "light" | "dark") {
   theme.value = value;
 }
-
-/* ===================== 打开 ===================== */
 
 function open(target: Tab = "auth") {
   tab.value = target;
@@ -626,6 +616,11 @@ defineExpose({ open });
                 <el-icon><Plus /></el-icon>添加参数
               </button>
             </div>
+            <div v-if="extraParams(tfItem).length" class="tf-prow tf-prow-head">
+              <span>参数名</span>
+              <span>参数值</span>
+              <span></span>
+            </div>
             <div v-for="(p, i) in extraParams(tfItem)" :key="i" class="tf-prow">
               <el-input v-model="p.key" placeholder="参数名" @input="persistTf(tfItem)" />
               <el-input
@@ -819,8 +814,13 @@ defineExpose({ open });
 .tf-params-head { display: flex; align-items: center; justify-content: space-between; }
 .tf-params-label { font-size: var(--ad-fs-aux); font-weight: 600; color: var(--ad-text-tertiary); }
 .tf-prow { display: flex; align-items: center; gap: 6px; }
-.tf-prow .el-input:first-child { width: 160px; flex-shrink: 0; }
+.tf-prow .el-input:first-child { width: 140px; flex-shrink: 0; }
 .tf-prow .el-input:nth-child(2) { flex: 1; }
+.tf-prow-head { font-size: 11px; color: var(--ad-text-tertiary); }
+.tf-prow-head > span:first-child { width: 140px; flex-shrink: 0; }
+.tf-prow-head > span:nth-child(2) { flex: 1; }
+.tf-prow-head > span:last-child { width: 24px; flex-shrink: 0; }
+.tf-prow:not(.tf-prow-head) .ad-icon-btn { width: 24px; flex-shrink: 0; }
 .tf-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; }
 .gs-add-btn { display: inline-flex; align-items: center; gap: 3px; height: 32px; padding: 0 10px; font-size: var(--ad-fs-aux); font-weight: 600; color: var(--ad-primary); background: var(--ad-primary-soft); border: none; border-radius: var(--ad-radius); cursor: pointer; transition: background var(--ad-duration); }
 .gs-add-btn.sm { height: 24px; padding: 0 8px; font-size: 11px; gap: 2px; }

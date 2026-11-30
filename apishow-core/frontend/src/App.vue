@@ -7,6 +7,7 @@ import { ElMessageBox } from "element-plus";
 import ApiEndpoint from "./components/ApiEndpoint.vue";
 import BrandLogo from "./components/BrandLogo.vue";
 import CopyFallbackDialog from "./components/CopyFallbackDialog.vue";
+import ExportIcon from "./components/ExportIcon.vue";
 import { authValues } from "./stores/auth";
 import { activeHeaderCount } from "./stores/headers";
 import { globalBaseUrl, theme, toggleTheme } from "./stores/ui";
@@ -14,12 +15,11 @@ import { buildApiGroups, HTTP_METHODS, type ApiItem } from "./utils/api-grouping
 import { escapeHtml } from "./utils/json-highlight";
 import { trapTabKey } from "./utils/focus-trap";
 import { debugHistory, clearDebugHistory } from "./stores/debug-history";
+import { apiKey, type ExportScope } from "./utils/export-model";
 
 const GlobalSettings = defineAsyncComponent(() => import("./components/GlobalSettings.vue"));
 const OpenApiDialog = defineAsyncComponent(() => import("./components/OpenApiDialog.vue"));
 const ExportDialog = defineAsyncComponent(() => import("./components/ExportDialog.vue"));
-
-/* ===================== 状态 ===================== */
 
 const loading = ref(true);
 const error = ref("");
@@ -34,8 +34,6 @@ const isGatewayMode = ref(false);
 
 // 移动端侧栏抽屉
 const mobileNav = ref(false);
-
-/* ===================== 侧栏宽度 ===================== */
 
 const SIDEBAR_WIDTH_KEY = "apishow-sidebar-width";
 const SIDEBAR_DEFAULT_WIDTH = 296;
@@ -115,8 +113,6 @@ function resetSidebarWidth() {
   persistSidebarWidth();
 }
 
-/* ===================== 接口选择 ===================== */
-
 type SelectedApi = ApiItem;
 const selectedApi = ref<SelectedApi | null>(null);
 // 首页进入的分组详情，null 表示停留在首页
@@ -159,8 +155,6 @@ watch(
   { flush: "post" }
 );
 
-/* ===================== 搜索快捷键 ===================== */
-
 const searchInputRef = ref();
 function onGlobalKeydown(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
@@ -178,8 +172,6 @@ function onGlobalKeydown(e: KeyboardEvent) {
     searchInputRef.value?.focus();
   }
 }
-
-/* ===================== 分组折叠记忆 ===================== */
 
 const COLLAPSE_KEY = "apishow-collapsed-tags";
 const SUBGROUP_COLLAPSE_KEY = "apishow-collapsed-subgroups";
@@ -310,8 +302,6 @@ function toggleAllGroups() {
   else collapseAllGroups();
 }
 
-/* ===================== 接口总数 ===================== */
-
 const totalApiCount = computed(() => {
   if (!doc.value?.paths) return 0;
   let count = 0;
@@ -320,8 +310,6 @@ const totalApiCount = computed(() => {
   }
   return count;
 });
-
-/* ===================== OpenAPI JSON 查看 / 下载 ===================== */
 
 type OpenApiCommand = "view" | "download";
 interface OpenApiDialogHandle {
@@ -359,11 +347,8 @@ watch(
   { flush: "post" }
 );
 
-/* ===================== 导出文档 ===================== */
-
 const exportVisible = ref(false);
-const exportScope = ref<{ tags?: string[]; apiKeys?: string[] }>({});
-const exportScopeLabel = ref("全部接口");
+const exportScope = ref<ExportScope>({});
 
 // 导出使用当前环境地址，优先全局覆盖，其次文档 servers
 const exportBaseUrl = computed(() => {
@@ -375,12 +360,17 @@ const exportBaseUrl = computed(() => {
  * 打开导出弹窗
  *
  * @param scope 导出范围，空对象表示全部
- * @param label 范围描述
  */
-function openExport(scope: { tags?: string[]; apiKeys?: string[] }, label: string) {
+function openExport(scope: ExportScope) {
   exportScope.value = scope;
-  exportScopeLabel.value = label;
   exportVisible.value = true;
+}
+
+/** 顶栏导出菜单：按所选范围打开导出弹窗 */
+function onExportCommand(command: string) {
+  if (command === "all") openExport({});
+  else if (command === "group") exportCurrentGroup();
+  else if (command === "api") exportCurrentApi();
 }
 
 /**
@@ -389,19 +379,17 @@ function openExport(scope: { tags?: string[]; apiKeys?: string[] }, label: strin
 function exportCurrentApi() {
   const api = selectedApi.value;
   if (!api) return;
-  openExport({ apiKeys: [`${api.method.toUpperCase()} ${api.path}`] }, api.operation.summary || api.path);
+  openExport({ apiKeys: [apiKey(api.method, api.path)] });
 }
 
 /**
  * 导出当前打开的分组
  */
 function exportCurrentGroup() {
-  const group = selectedGroup.value;
+  const group = currentGroup.value || selectedGroup.value;
   if (!group) return;
-  openExport({ tags: [group.tag] }, group.name);
+  openExport({ tags: [group.tag] });
 }
-
-/* ===================== 分组列表 ===================== */
 
 const groupedApis = computed(() => buildApiGroups(doc.value, keyword.value));
 
@@ -439,8 +427,6 @@ const tagDescriptions = computed(() => {
   }
   return map;
 });
-
-/* ===================== 访问记录：最近调试调用过的接口 ===================== */
 
 // 调试历史按接口去重，取最近 5 个，已下线的接口自动过滤
 const recentEntries = computed(() => {
@@ -502,8 +488,6 @@ async function clearRecent() {
   nextTick(() => searchInputRef.value?.focus());
 }
 
-/* ===================== 深链：hash 记录当前接口，刷新/分享不丢 ===================== */
-
 /**
  * 选中接口写入 hash，返回首页时清除
  */
@@ -541,8 +525,6 @@ function applyHash() {
   goHome();
 }
 
-/* ===================== 搜索命中高亮 ===================== */
-
 /**
  * 按关键词标记首个命中片段，其余文本保持转义
  */
@@ -561,8 +543,6 @@ function highlightMatch(text: string): string {
 function highlightSummary(api: ApiItem): string {
   return highlightMatch(api.operation.summary || api.path);
 }
-
-/* ===================== 选择 / 导航 ===================== */
 
 function revealActiveApi() {
   if (window.innerWidth <= 900) return;
@@ -628,8 +608,6 @@ function goHome() {
   mainRef.value?.scrollTo({ top: 0 });
   if (window.innerWidth <= 900) mobileNav.value = false;
 }
-
-/* ===================== 加载文档 ===================== */
 
 interface SwaggerConfig {
   urls?: Array<{ name?: string }>;
@@ -748,6 +726,20 @@ watch(selectedService, () => {
             <el-dropdown-menu>
               <el-dropdown-item command="view"><el-icon><View /></el-icon>查看 JSON</el-dropdown-item>
               <el-dropdown-item command="download"><el-icon><Download /></el-icon>下载 JSON</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <el-dropdown trigger="click" @command="onExportCommand">
+          <button class="openapi-btn" :disabled="!doc" title="导出接口文档">
+            <ExportIcon size="14px" />
+            <span class="openapi-label">导出</span>
+            <el-icon class="openapi-caret"><ArrowDown /></el-icon>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="all">全部接口</el-dropdown-item>
+              <el-dropdown-item command="group" :disabled="!currentGroup && !selectedGroup">当前分组</el-dropdown-item>
+              <el-dropdown-item command="api" :disabled="!selectedApi">当前接口</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -941,11 +933,6 @@ watch(selectedService, () => {
               <span class="home-group-count">{{ selectedGroup.apis.length }}</span>
             </div>
             <p v-if="tagDescriptions[selectedGroup.tag]" class="group-page-desc">{{ tagDescriptions[selectedGroup.tag] }}</p>
-            <div class="group-page-tools">
-              <button type="button" class="export-btn" @click="exportCurrentGroup">
-                <el-icon><Download /></el-icon>导出本组
-              </button>
-            </div>
             <div class="group-page-list">
               <template v-for="entry in selectedGroup.entries" :key="entry.kind === 'api' ? entry.api.method + entry.api.path : 'subgroup:' + entry.name">
                 <div v-if="entry.kind === 'subgroup'" class="group-page-subhead">
@@ -983,11 +970,6 @@ watch(selectedService, () => {
               <div class="home-stats">
                 <div class="stat"><b>{{ totalApiCount }}</b><span>接口</span></div>
                 <div class="stat"><b>{{ groupedApis.length }}</b><span>分组</span></div>
-              </div>
-              <div class="home-actions">
-                <button type="button" class="export-btn" @click="openExport({}, '全部接口')">
-                  <el-icon><Download /></el-icon>导出接口文档
-                </button>
               </div>
             </div>
           </div>
@@ -1037,7 +1019,6 @@ watch(selectedService, () => {
           :groups="groupedApis"
           :base-url="exportBaseUrl"
           :scope="exportScope"
-          :scope-label="exportScopeLabel"
         />
       </main>
     </div>
@@ -1094,7 +1075,6 @@ watch(selectedService, () => {
 .app-shell.is-resizing * { cursor: col-resize; }
 .app-body { flex: 1; display: flex; overflow: hidden; position: relative; }
 
-/* ===== 顶栏 ===== */
 .topbar { height: var(--ad-header-h); flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px; background: var(--ad-bg); border-bottom: 1px solid var(--ad-border-soft); z-index: 20; }
 .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .topbar-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
@@ -1119,7 +1099,6 @@ watch(selectedService, () => {
 .settings-btn:hover { color: var(--ad-primary); background: var(--ad-primary-soft); border-color: color-mix(in srgb, var(--ad-primary) 26%, transparent); }
 .settings-badge { font-size: 10px; font-weight: 600; color: var(--ad-on-primary); background: var(--ad-primary); border-radius: var(--ad-radius-pill); padding: 0 6px; line-height: 15px; }
 
-/* ===== 侧栏 ===== */
 .sidebar { position: relative; width: var(--sidebar-width, var(--ad-sidebar-w)); flex-shrink: 0; display: flex; flex-direction: column; background: var(--ad-bg-sidebar); border-right: 1px solid var(--ad-border-soft); overflow: visible; }
 .sidebar-resizer { position: absolute; top: 0; right: -5px; bottom: 0; z-index: 15; width: 10px; cursor: col-resize; touch-action: none; }
 .sidebar-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: transparent; border-radius: var(--ad-radius-pill); transform: translateX(-50%); transition: background var(--ad-duration); }
@@ -1193,14 +1172,12 @@ watch(selectedService, () => {
 .ss-state { font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); background: var(--ad-bg-subtle); border-radius: var(--ad-radius-pill); padding: 0 8px; line-height: 18px; }
 .ss-state.is-on { color: var(--ad-success-text); background: var(--ad-success-bg); }
 
-/* ===== 主区 ===== */
 .main { flex: 1; overflow-y: auto; padding: var(--ad-page-padding) var(--ad-page-padding) 64px; background: var(--ad-bg-main); }
 .main-inner { max-width: 1000px; margin: 0 auto; }
 .protocol-alert { margin-bottom: 16px; max-width: 1000px; margin-left: auto; margin-right: auto; }
 .error-panel { display: flex; align-items: center; justify-content: center; min-height: 60vh; }
 @media (min-width: 1600px) { .main { padding: 24px 24px 64px; } }
 
-/* ===== 首页：欢迎头卡（浅色表面 + 全站唯一纹理时刻） ===== */
 .home-hero { position: relative; overflow: hidden; border-radius: var(--ad-radius-lg); padding: 24px 28px; margin-bottom: var(--ad-gap); background: var(--ad-bg); border: 1px solid var(--ad-border); box-shadow: var(--ad-shadow-sm); animation: ad-rise 0.4s var(--ad-ease) backwards; }
 .home-hero::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(var(--ad-grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--ad-grid-line) 1px, transparent 1px); background-size: 28px 28px; -webkit-mask-image: radial-gradient(120% 120% at 100% 0%, #000 0%, transparent 62%), radial-gradient(80% 90% at 0% 100%, #000 0%, transparent 70%); mask-image: radial-gradient(120% 120% at 100% 0%, #000 0%, transparent 62%), radial-gradient(80% 90% at 0% 100%, #000 0%, transparent 70%); pointer-events: none; }
 .hero-glow { position: absolute; top: -80px; right: -60px; width: 300px; height: 300px; border-radius: 50%; background: radial-gradient(circle, var(--ad-hero-glow), transparent 68%); pointer-events: none; }
@@ -1216,8 +1193,6 @@ watch(selectedService, () => {
 .stat span { font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); }
 .home-actions { margin-top: 16px; }
 .group-page-tools { margin-top: 12px; }
-.export-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; font: inherit; font-size: var(--ad-fs-secondary); font-weight: 500; color: var(--ad-text-secondary); background: var(--ad-bg); border: 1px solid var(--ad-border); border-radius: var(--ad-radius); cursor: pointer; transition: color var(--ad-duration), border-color var(--ad-duration), background var(--ad-duration); }
-.export-btn:hover { color: var(--ad-primary); border-color: color-mix(in srgb, var(--ad-primary) 40%, transparent); background: var(--ad-hover); }
 .home-section-title { font-size: var(--ad-fs-card-title); font-weight: 600; color: var(--ad-text); margin-bottom: 12px; letter-spacing: -0.01em; animation: ad-rise 0.4s var(--ad-ease) 0.05s backwards; }
 /* 分组卡等高：预览列表固定 4 行高度；接口超过 4 个才显示快捷入口 */
 .home-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--ad-gap); }
@@ -1252,7 +1227,6 @@ watch(selectedService, () => {
 .group-page-list .api-item.is-sub { width: calc(100% - 14px); margin-left: 14px; }
 .group-page-title:focus, .home:focus { outline: none; }
 
-/* ===== 响应式 ===== */
 .nav-scrim { display: none; }
 @media (max-width: 900px) {
   .nav-toggle { display: inline-flex; }

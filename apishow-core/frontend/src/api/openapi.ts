@@ -1,6 +1,7 @@
 import axios from "axios";
 import SwaggerParser from "@apidevtools/swagger-parser";
 import type { OpenAPIDocument, Schema } from "../types/openapi";
+import { generateRealisticValue } from "../utils/mock-values";
 
 // SpringDoc 默认端点，可通过环境变量覆盖
 const API_DOCS_PATH = (import.meta.env.VITE_API_DOCS_PATH as string) || "/v3/api-docs";
@@ -145,7 +146,7 @@ export function getSchemaType(schema: Schema | undefined, doc: OpenAPIDocument):
 }
 
 /**
- * 取单个示例值：example → examples[0] → default → enum[0]
+ * 取单个示例值：example → examples[0] → default → enum[0] → const
  */
 export function getSchemaExample(schema: Schema | undefined): unknown {
   if (!schema) return undefined;
@@ -176,11 +177,19 @@ const MAX_EXAMPLE_PROPERTIES = 24;
  * 处理 $ref（循环保护）、type 数组、allOf 合并、oneOf/anyOf 取首个分支、readOnly 跳过
  */
 export function generateExampleJson(schema: Schema | undefined, doc: OpenAPIDocument): string {
-  const value = buildExample(schema, doc, new Set(), 0);
+  const value = buildExample(schema, doc, new Set(), 0, false);
   return JSON.stringify(value ?? {}, null, 2);
 }
 
-function buildExample(schema: Schema | undefined, doc: OpenAPIDocument, seen: Set<string>, depth: number): unknown {
+/**
+ * 根据 Schema 递归生成带真实值的示例 JSON，字段名匹配语义时填入对应格式的值
+ */
+export function generateRealisticExample(schema: Schema | undefined, doc: OpenAPIDocument): string {
+  const value = buildExample(schema, doc, new Set(), 0, true);
+  return JSON.stringify(value ?? {}, null, 2);
+}
+
+function buildExample(schema: Schema | undefined, doc: OpenAPIDocument, seen: Set<string>, depth: number, realistic: boolean, fieldName = "", description?: string): unknown {
   if (!schema || depth > MAX_EXAMPLE_DEPTH) return null;
 
   // 循环引用：同一次生成路径中重复出现直接终止
@@ -201,7 +210,7 @@ function buildExample(schema: Schema | undefined, doc: OpenAPIDocument, seen: Se
   if (resolved.allOf?.length) {
     const merged: Record<string, unknown> = {};
     for (const part of resolved.allOf) {
-      const value = buildExample(part, doc, seen, depth + 1);
+      const value = buildExample(part, doc, seen, depth + 1, realistic, fieldName);
       if (value && typeof value === "object" && !Array.isArray(value)) {
         Object.assign(merged, value);
       }
@@ -212,20 +221,21 @@ function buildExample(schema: Schema | undefined, doc: OpenAPIDocument, seen: Se
   // oneOf / anyOf 取第一个分支
   const union = resolved.oneOf ?? resolved.anyOf;
   if (union?.length) {
-    return buildExample(union[0], doc, seen, depth + 1);
+    return buildExample(union[0], doc, seen, depth + 1, realistic, fieldName);
   }
 
   const type = primaryType(resolved);
+  const fieldDescription = description || resolved.description;
   switch (type) {
     case "string":
-      return "";
+      return realistic ? generateRealisticValue(fieldName, type, fieldDescription) : "";
     case "integer":
     case "number":
-      return 0;
+      return realistic ? generateRealisticValue(fieldName, type, fieldDescription) : 0;
     case "boolean":
-      return false;
+      return realistic ? generateRealisticValue(fieldName, type, fieldDescription) : false;
     case "array":
-      return resolved.items ? [buildExample(resolved.items, doc, seen, depth + 1)] : [];
+      return resolved.items ? [buildExample(resolved.items, doc, seen, depth + 1, realistic, fieldName)] : [];
     case "object": {
       const obj: Record<string, unknown> = {};
       if (resolved.properties) {
@@ -234,7 +244,7 @@ function buildExample(schema: Schema | undefined, doc: OpenAPIDocument, seen: Se
           const prop = resolved.properties[name];
           // readOnly 字段属于响应侧，请求示例中跳过
           if (prop.readOnly) continue;
-          obj[name] = buildExample(prop, doc, seen, depth + 1);
+          obj[name] = buildExample(prop, doc, seen, depth + 1, realistic, name, prop.description);
         }
       }
       return obj;

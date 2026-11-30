@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // 导出范围由打开入口决定，格式可选 Markdown 或 Word
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
-import { Document, Download } from "@element-plus/icons-vue";
+import { Download } from "@element-plus/icons-vue";
+import FormatIcon from "./FormatIcon.vue";
 import type { OpenAPIDocument } from "../types/openapi";
 import type { ApiGroup } from "../utils/api-grouping";
-import { buildExportDocument, type ExportScope } from "../utils/export-model";
+import { apiKey, buildExportDocument, type ExportScope } from "../utils/export-model";
 import { renderMarkdown } from "../utils/export-markdown";
 import { renderWordHtml } from "../utils/export-word";
 import { downloadText, safeFileName } from "../utils/export-download";
@@ -16,7 +17,6 @@ const props = defineProps<{
   groups: ApiGroup[];
   baseUrl: string;
   scope?: ExportScope;
-  scopeLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -24,19 +24,76 @@ const emit = defineEmits<{
 }>();
 
 const format = ref<"word" | "markdown">("word");
-const exporting = ref(false);
 
 const visible = computed({
   get: () => props.modelValue,
   set: (value) => emit("update:modelValue", value),
 });
 
+const totalApiCount = computed(() => props.groups.reduce((sum, group) => sum + group.apis.length, 0));
+const selectedKeys = ref<string[]>([]);
+
+/** 按入口范围初始化勾选：标签范围展开为该组全部接口，空范围表示全部 */
+function initSelected() {
+  const tagSet = new Set(props.scope?.tags || []);
+  const apiSet = new Set(props.scope?.apiKeys || []);
+  const keys: string[] = [];
+  for (const group of props.groups) {
+    if (tagSet.size && !tagSet.has(group.tag)) continue;
+    for (const api of group.apis) {
+      const key = apiKey(api.method, api.path);
+      if (apiSet.size && !apiSet.has(key)) continue;
+      keys.push(key);
+    }
+  }
+  selectedKeys.value = keys;
+}
+
+watch(
+  () => props.modelValue,
+  (open) => {
+    if (open) initSelected();
+  },
+  { immediate: true }
+);
+
+const effectiveScope = computed<ExportScope>(() => ({ ...props.scope, apiKeys: selectedKeys.value }));
+
 const summary = computed(() => {
   if (!props.doc) return null;
-  return buildExportDocument(props.doc, props.groups, props.baseUrl, props.scope || {});
+  return buildExportDocument(props.doc, props.groups, props.baseUrl, effectiveScope.value);
 });
 
-const rangeText = computed(() => props.scopeLabel || "全部接口");
+function isGroupChecked(group: ApiGroup): boolean {
+  return group.apis.every((api) => selectedKeys.value.includes(apiKey(api.method, api.path)));
+}
+
+function isGroupIndeterminate(group: ApiGroup): boolean {
+  return !isGroupChecked(group) && group.apis.some((api) => selectedKeys.value.includes(apiKey(api.method, api.path)));
+}
+
+/** 全选当前范围内的接口 / 清空 */
+function selectAll() {
+  const apiSet = new Set(props.scope?.apiKeys || []);
+  selectedKeys.value = props.groups
+    .filter((group) => !props.scope?.tags?.length || props.scope.tags.includes(group.tag))
+    .flatMap((group) => group.apis.map((api) => apiKey(api.method, api.path)))
+    .filter((key) => !apiSet.size || apiSet.has(key));
+}
+function clearAll() {
+  selectedKeys.value = [];
+}
+
+/** 整组勾选或取消 */
+function toggleGroup(group: ApiGroup, checked: unknown) {
+  const keys = group.apis.map((api) => apiKey(api.method, api.path));
+  if (checked === true) {
+    selectedKeys.value = [...new Set([...selectedKeys.value, ...keys])];
+  } else {
+    const removing = new Set(keys);
+    selectedKeys.value = selectedKeys.value.filter((key) => !removing.has(key));
+  }
+}
 
 /**
  * 生成并下载文档
@@ -44,64 +101,96 @@ const rangeText = computed(() => props.scopeLabel || "全部接口");
 function doExport() {
   const model = summary.value;
   if (!model) return;
-  exporting.value = true;
-  try {
-    const name = safeFileName(model.title || "api-doc");
-    if (format.value === "markdown") {
-      downloadText(renderMarkdown(model), `${name}.md`, "text/markdown");
-    } else {
-      downloadText(renderWordHtml(model), `${name}.doc`, "application/msword");
-    }
-    ElMessage.success(`已导出 ${model.apiCount} 个接口`);
-    visible.value = false;
-  } finally {
-    exporting.value = false;
+  const name = safeFileName(model.title || "api-doc");
+  if (format.value === "markdown") {
+    downloadText(renderMarkdown(model), `${name}.md`, "text/markdown");
+  } else {
+    downloadText(renderWordHtml(model), `${name}.doc`, "application/msword");
   }
+  ElMessage.success(`已导出 ${model.apiCount} 个接口`);
+  visible.value = false;
 }
 </script>
 
 <template>
-  <el-dialog v-model="visible" title="导出接口文档" width="480px" class="export-dialog">
+  <el-dialog v-model="visible" title="导出接口文档" width="760px" class="export-dialog">
     <div v-if="summary" class="export-body">
-      <div class="export-row">
-        <span class="export-label">导出范围</span>
-        <span class="export-value">{{ rangeText }} · {{ summary.apiCount }} 个接口</span>
-      </div>
-      <div class="export-row">
-        <span class="export-label">环境地址</span>
-        <span class="export-value mono">{{ summary.baseUrl || "未设置" }}</span>
-      </div>
+      <!-- 导出类型：横排大卡片 -->
+      <section class="type-section">
+        <h3 class="section-title">导出类型</h3>
+        <div class="format-row">
+          <button
+            type="button"
+            class="format-card"
+            :class="{ active: format === 'word' }"
+            @click="format = 'word'"
+          >
+            <span class="format-ico"><FormatIcon type="word" /></span>
+            <span class="format-text">
+              <span class="format-name">Word 文档</span>
+              <span class="format-desc">含封面与目录，适合对外交付</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            class="format-card"
+            :class="{ active: format === 'markdown' }"
+            @click="format = 'markdown'"
+          >
+            <span class="format-ico"><FormatIcon type="markdown" /></span>
+            <span class="format-text">
+              <span class="format-name">Markdown</span>
+              <span class="format-desc">纯文本，可导入文档平台</span>
+            </span>
+          </button>
+        </div>
+        <p class="type-tip">Word 导出为 .doc 格式，Word 与 WPS 均可打开；目录为静态文本，不随页码更新。</p>
+      </section>
 
-      <div class="export-formats">
-        <button
-          type="button"
-          class="format-card"
-          :class="{ active: format === 'word' }"
-          @click="format = 'word'"
-        >
-          <el-icon class="format-ico"><Document /></el-icon>
-          <span class="format-name">Word 文档</span>
-          <span class="format-desc">含封面与目录，适合对外交付</span>
-        </button>
-        <button
-          type="button"
-          class="format-card"
-          :class="{ active: format === 'markdown' }"
-          @click="format = 'markdown'"
-        >
-          <el-icon class="format-ico"><Document /></el-icon>
-          <span class="format-name">Markdown</span>
-          <span class="format-desc">纯文本，可导入文档平台</span>
-        </button>
-      </div>
-
-      <p class="export-tip">Word 文件为 .doc 格式，Word 与 WPS 均可直接打开；目录为静态文本，不随页码自动更新。</p>
+      <!-- 接口选择：整宽 -->
+      <section class="apis-section">
+        <div class="apis-head">
+          <h3 class="section-title">
+            选择接口
+            <span class="apis-count">已选 <b>{{ selectedKeys.length }}</b> / {{ totalApiCount }}</span>
+          </h3>
+          <div class="apis-actions">
+            <el-button size="small" @click="selectAll">全选</el-button>
+            <el-button size="small" @click="clearAll">清空</el-button>
+          </div>
+        </div>
+        <div class="apis-list">
+          <div v-for="group in groups" :key="group.tag" class="picker-group">
+            <el-checkbox
+              :model-value="isGroupChecked(group)"
+              :indeterminate="isGroupIndeterminate(group)"
+              @change="toggleGroup(group, $event)"
+            >
+              <span class="picker-group-name">{{ group.name }}</span>
+              <span class="picker-group-count">{{ group.apis.length }}</span>
+            </el-checkbox>
+            <div class="picker-apis">
+              <el-checkbox
+                v-for="api in group.apis"
+                :key="apiKey(api.method, api.path)"
+                v-model="selectedKeys"
+                :value="apiKey(api.method, api.path)"
+              >
+                <span class="ad-method ad-method--xs" :class="'ad-method--' + api.method.toLowerCase()">
+                  {{ api.method.toUpperCase() }}
+                </span>
+                <span class="picker-api-name">{{ api.operation.summary || api.path }}</span>
+              </el-checkbox>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
 
     <template #footer>
       <div class="export-footer">
         <el-button @click="visible = false">取消</el-button>
-        <el-button type="primary" :loading="exporting" @click="doExport">
+        <el-button type="primary" :disabled="!selectedKeys.length" @click="doExport">
           <el-icon><Download /></el-icon>导出
         </el-button>
       </div>
@@ -110,18 +199,32 @@ function doExport() {
 </template>
 
 <style scoped>
-.export-body { display: flex; flex-direction: column; gap: 12px; }
-.export-row { display: flex; align-items: baseline; gap: 8px; font-size: var(--ad-fs-secondary); }
-.export-label { flex-shrink: 0; width: 64px; color: var(--ad-text-tertiary); }
-.export-value { color: var(--ad-text); }
-.export-value.mono { font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); word-break: break-all; }
-.export-formats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
-.format-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; text-align: left; background: var(--ad-bg); border: 1px solid var(--ad-border); border-radius: var(--ad-radius); cursor: pointer; transition: border-color var(--ad-duration), background var(--ad-duration), box-shadow var(--ad-duration); }
+.export-body { display: flex; flex-direction: column; gap: 20px; }
+.type-section { display: flex; flex-direction: column; gap: 12px; }
+.section-title { display: flex; align-items: center; margin: 0; font-size: var(--ad-fs-card-title); font-weight: 600; color: var(--ad-text); }
+.section-title::before { content: ""; flex-shrink: 0; width: 3px; height: 15px; margin-right: 9px; background: var(--ad-primary); border-radius: var(--ad-radius-pill); }
+.format-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.format-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 18px; text-align: left; background: var(--ad-bg); border: 1px solid var(--ad-border); border-radius: var(--ad-radius-lg); cursor: pointer; transition: border-color var(--ad-duration), background var(--ad-duration), box-shadow var(--ad-duration); }
 .format-card:hover { border-color: color-mix(in srgb, var(--ad-primary) 40%, transparent); }
 .format-card.active { border-color: var(--ad-primary); background: var(--ad-primary-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ad-primary) 25%, transparent); }
-.format-ico { font-size: 16px; color: var(--ad-primary); }
+.format-ico { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; font-size: 20px; color: var(--ad-primary); background: var(--ad-bg); border: 1px solid var(--ad-border); border-radius: var(--ad-radius); }
+.format-card.active .format-ico { border-color: color-mix(in srgb, var(--ad-primary) 35%, transparent); }
+.format-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .format-name { font-size: var(--ad-fs-secondary); font-weight: 600; color: var(--ad-text); }
 .format-desc { font-size: 11px; line-height: 1.5; color: var(--ad-text-tertiary); }
-.export-tip { margin: 0; font-size: 11px; line-height: 1.6; color: var(--ad-text-tertiary); }
-.export-footer { display: flex; justify-content: flex-end; gap: 8px; }
+.type-tip { margin: 0; font-size: 11px; line-height: 1.6; color: var(--ad-text-tertiary); }
+.apis-section { display: flex; flex-direction: column; gap: 12px; }
+.apis-head { display: flex; align-items: center; justify-content: space-between; }
+.apis-count { margin-left: 12px; padding: 3px 10px; font-size: var(--ad-fs-aux); font-weight: 400; color: var(--ad-text-secondary); background: var(--ad-bg-subtle); border: 1px solid var(--ad-border-soft); border-radius: var(--ad-radius-pill); }
+.apis-count b { font-size: var(--ad-fs-secondary); font-weight: 600; color: var(--ad-primary); font-variant-numeric: tabular-nums; }
+.apis-actions { display: flex; align-items: center; gap: 8px; }
+.apis-list { max-height: 360px; overflow-y: auto; padding: 12px 18px; background: var(--ad-bg-subtle); border: 1px solid var(--ad-border-soft); border-radius: var(--ad-radius-lg); }
+.apis-list :deep(.ad-method) { font-weight: 600; filter: saturate(1.25) brightness(0.94); }
+.picker-group { padding: 10px 0; }
+.picker-group + .picker-group { border-top: 1px solid var(--ad-border-soft); }
+.picker-group-name { font-size: var(--ad-fs-secondary); font-weight: 600; color: var(--ad-text); }
+.picker-group-count { margin-left: 6px; font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); }
+.picker-apis { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 0 2px 22px; }
+.picker-api-name { font-size: var(--ad-fs-aux); color: var(--ad-text-secondary); }
+.export-footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: 1px solid var(--ad-border-soft); }
 </style>
