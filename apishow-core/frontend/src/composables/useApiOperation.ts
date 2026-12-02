@@ -2,7 +2,9 @@ import { computed } from "vue";
 import type { OpenAPIDocument, Operation, Schema } from "../types/openapi";
 import { getSchemaType, getSchemaExample, getMediaTypeExample } from "../api/openapi";
 import { authValues } from "../stores/auth";
-import { securityNamesOf, buildAuthHeaders, buildAuthQuery } from "../utils/request";
+import { buildAuthHeaders, buildAuthQuery } from "../utils/request";
+import { securityNamesForOperation } from "../utils/auth-preview";
+import { getTokenLifetime } from "../utils/token-lifetime";
 
 /**
  * 接口参数信息
@@ -59,11 +61,13 @@ export function useApiOperation(props: ApiOperationSource) {
 
   const hasBody = computed(() => !!requestBody.value && ["post", "put", "patch"].includes(props.method));
 
-  const securityNames = computed(() => securityNamesOf(props.operation, props.doc));
+  const securityNames = computed(() => securityNamesForOperation(props.operation, props.doc, authValues.value, securitySchemes.value));
   const securitySchemes = computed(() => props.doc.components?.securitySchemes || {});
   const authHeaders = computed(() => buildAuthHeaders(securityNames.value, securitySchemes.value, authValues.value));
   const authQuery = computed(() => buildAuthQuery(securityNames.value, securitySchemes.value, authValues.value));
-  const authorizedCount = computed(() => securityNames.value.filter((n) => authValues.value[n]).length);
+  const authorizedCount = computed(() => securityNames.value.filter((name) => authValues.value[name]?.trim()).length);
+  const authReady = computed(() => securityNames.value.length > 0 && authorizedCount.value === securityNames.value.length);
+  const authExpired = computed(() => securityNames.value.some((name) => getTokenLifetime(authValues.value[name] || "").status === "expired"));
 
   return {
     params,
@@ -78,5 +82,7 @@ export function useApiOperation(props: ApiOperationSource) {
     authHeaders,
     authQuery,
     authorizedCount,
+    authReady,
+    authExpired,
   };
 }

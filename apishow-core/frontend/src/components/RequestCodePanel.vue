@@ -66,13 +66,13 @@ const code = computed(() =>
 <template>
   <div class="rcp" :class="{ 'is-fill': isFill }">
     <div class="rcp-bar">
-      <div class="ad-tabs" role="tablist" aria-label="请求代码语言">
+      <div class="as-tabs" role="tablist" aria-label="请求代码语言">
         <button
           v-for="item in CODE_LANGS"
           :key="item.value"
           type="button"
           role="tab"
-          class="ad-tab"
+          class="as-tab"
           :class="{ active: lang === item.value }"
           :aria-selected="lang === item.value"
           @click="lang = item.value"
@@ -93,13 +93,15 @@ const code = computed(() =>
 .rcp.is-fill { flex: 1; min-height: 0; }
 
 /* 页签行：左侧语言横向滚动，右侧复制固定 */
-.rcp-bar { display: flex; align-items: stretch; flex-shrink: 0; padding: 0 12px; border-bottom: 1px solid var(--ad-border-soft); }
-.rcp-bar .ad-tabs { flex: 1; min-width: 0; }
+.rcp-bar { display: flex; align-items: stretch; flex-shrink: 0; padding: 0 12px; border-bottom: 1px solid var(--as-border-soft); }
+.rcp-bar .as-tabs { flex: 1; min-width: 0; }
 .rcp-copy { align-self: center; flex-shrink: 0; margin-left: 8px; }
+.tool-btn { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; font-size: var(--as-fs-aux); font-weight: 500; color: var(--as-text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: color var(--as-duration), background var(--as-duration); }
+.tool-btn:hover { color: var(--as-primary); background: var(--as-hover); }
 
 .rcp-code {
-  margin: 0; padding: 14px 16px; background: var(--ad-bg-code);
-  font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); line-height: 1.7; color: var(--ad-text);
+  margin: 0; padding: 14px 16px; background: var(--as-bg-code);
+  font-family: var(--as-font-mono); font-size: var(--as-fs-aux); line-height: 1.7; color: var(--as-text);
   white-space: pre-wrap; word-break: break-all;
   max-height: 420px; overflow: auto;
 }

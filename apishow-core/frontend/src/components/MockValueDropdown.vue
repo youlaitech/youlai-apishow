@@ -126,38 +126,38 @@ function insert() {
   height: 26px;
   padding: 0;
   font-size: 13px;
-  color: var(--ad-text-tertiary);
+  color: var(--as-text-tertiary);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--ad-radius);
+  border-radius: var(--as-radius);
   cursor: pointer;
-  transition: color var(--ad-duration), background var(--ad-duration), border-color var(--ad-duration);
+  transition: color var(--as-duration), background var(--as-duration), border-color var(--as-duration);
 }
 .mock-trigger:hover {
-  color: var(--ad-primary);
-  background: var(--ad-primary-soft);
-  border-color: color-mix(in srgb, var(--ad-primary) 30%, transparent);
+  color: var(--as-primary);
+  background: var(--as-primary-soft);
+  border-color: color-mix(in srgb, var(--as-primary) 30%, transparent);
 }
 .mock-panel { display: flex; flex-direction: column; gap: 10px; }
 .mock-head { display: flex; align-items: center; justify-content: space-between; }
-.mock-title { font-size: 14px; font-weight: 600; color: var(--ad-text); }
-.mock-close { padding: 0 4px; font-size: 18px; line-height: 1; color: var(--ad-text-tertiary); background: transparent; border: none; cursor: pointer; }
-.mock-close:hover { color: var(--ad-text); }
+.mock-title { font-size: 14px; font-weight: 600; color: var(--as-text); }
+.mock-close { padding: 0 4px; font-size: 18px; line-height: 1; color: var(--as-text-tertiary); background: transparent; border: none; cursor: pointer; }
+.mock-close:hover { color: var(--as-text); }
 .mock-search { font-size: 12px; }
-.mock-categories { max-height: 300px; overflow-y: auto; border: 1px solid var(--ad-border-soft); border-radius: var(--ad-radius); }
-.mock-category + .mock-category { border-top: 1px solid var(--ad-border-soft); }
+.mock-categories { max-height: 300px; overflow-y: auto; border: 1px solid var(--as-border-soft); border-radius: var(--as-radius); }
+.mock-category + .mock-category { border-top: 1px solid var(--as-border-soft); }
 .mock-category-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px 10px; text-align: left; background: transparent; border: none; cursor: pointer; }
-.mock-category-head:hover { background: var(--ad-hover); }
-.mock-caret { flex-shrink: 0; font-size: 16px; color: var(--ad-text-tertiary); transition: transform var(--ad-duration); }
+.mock-category-head:hover { background: var(--as-hover); }
+.mock-caret { flex-shrink: 0; font-size: 16px; color: var(--as-text-tertiary); transition: transform var(--as-duration); }
 .mock-caret.open { transform: rotate(90deg); }
-.mock-category-name { flex: 1; font-size: 12px; color: var(--ad-text); }
-.mock-category-type { font-size: 11px; color: var(--ad-text-tertiary); }
+.mock-category-name { flex: 1; font-size: 12px; color: var(--as-text); }
+.mock-category-type { font-size: 11px; color: var(--as-text-tertiary); }
 .mock-items { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 2px 10px 8px 24px; }
-.mock-item { padding: 5px 9px; text-align: center; font-size: 11px; color: var(--ad-text-secondary); background: var(--ad-bg-subtle); border: 1px solid var(--ad-border-soft); border-radius: var(--ad-radius); cursor: pointer; }
-.mock-item:hover { color: var(--ad-primary); border-color: var(--ad-primary); }
-.mock-empty { padding: 16px; text-align: center; font-size: 12px; color: var(--ad-text-tertiary); }
-.mock-expression { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--ad-border-soft); }
-.mock-expression-label { font-size: 11px; font-weight: 600; color: var(--ad-text-tertiary); }
+.mock-item { padding: 5px 9px; text-align: center; font-size: 11px; color: var(--as-text-secondary); background: var(--as-bg-subtle); border: 1px solid var(--as-border-soft); border-radius: var(--as-radius); cursor: pointer; }
+.mock-item:hover { color: var(--as-primary); border-color: var(--as-primary); }
+.mock-empty { padding: 16px; text-align: center; font-size: 12px; color: var(--as-text-tertiary); }
+.mock-expression { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--as-border-soft); }
+.mock-expression-label { font-size: 11px; font-weight: 600; color: var(--as-text-tertiary); }
 .mock-expression-row { display: flex; gap: 6px; }
 .mock-expression-input { flex: 1; font-size: 12px; }
 .mock-refresh { flex-shrink: 0; }

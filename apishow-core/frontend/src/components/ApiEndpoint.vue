@@ -14,6 +14,7 @@ import { copyWithFeedback as copyText } from "../utils/copy";
 import { activeHeaderCount, headerRecord } from "../stores/headers";
 import { resolveBaseUrl, formatExample } from "../utils/request";
 import { useApiOperation } from "../composables/useApiOperation";
+import { displayHeaderValue } from "../utils/auth-preview";
 import SchemaView from "./SchemaView.vue";
 import RequestCodePanel from "./RequestCodePanel.vue";
 import ExportIcon from "./ExportIcon.vue";
@@ -49,7 +50,15 @@ const {
   authHeaders,
   authQuery,
   authorizedCount,
+  authReady,
+  authExpired,
 } = useApiOperation(props);
+const authReadyText = computed(() => {
+  const headers = Object.keys(authHeaders.value);
+  if (headers.length) return `${headers.join("、")} 将在发送时自动携带`;
+  return "当前凭据已就绪，将在发送时自动携带";
+});
+const authWarningText = computed(() => authExpired.value ? "当前凭据已过期，请重新获取" : "");
 
 const responses = computed(() => {
   const r = props.operation.responses;
@@ -144,9 +153,9 @@ function statusClass(code: string): string {
   <div class="endpoint">
     <!-- 接口标题 -->
     <header class="ep-head">
-      <button v-if="group" type="button" class="ad-back ep-back" @click="emit('open-group', group.tag)">
-        <span class="ad-back-ico"><el-icon><ArrowLeft /></el-icon></span>
-        <span class="ad-back-text">
+      <button v-if="group" type="button" class="as-back ep-back" @click="emit('open-group', group.tag)">
+        <span class="as-back-ico"><el-icon><ArrowLeft /></el-icon></span>
+        <span class="as-back-text">
           <span v-if="group.index" class="ep-back-index">{{ group.index }}</span>{{ group.name }}
         </span>
       </button>
@@ -155,12 +164,12 @@ function statusClass(code: string): string {
         <span v-if="operation.deprecated" class="ep-deprecated">已废弃</span>
         <div class="ep-head-actions">
           <el-tooltip content="导出接口文档" placement="top">
-            <button class="ad-icon-btn" aria-label="导出接口文档" @click="emit('export')">
+            <button class="as-icon-btn" aria-label="导出接口文档" @click="emit('export')">
               <ExportIcon size="16px" />
             </button>
           </el-tooltip>
           <el-tooltip content="复制路径" placement="top">
-            <button class="ad-icon-btn" aria-label="复制接口路径" @click="copyText(path, '路径已复制')">
+            <button class="as-icon-btn" aria-label="复制接口路径" @click="copyText(path, '路径已复制')">
               <el-icon><CopyDocument /></el-icon>
             </button>
           </el-tooltip>
@@ -172,7 +181,7 @@ function statusClass(code: string): string {
 
     <!-- 请求地址条 + 调试入口 -->
     <div class="req-bar">
-      <span class="ad-method ad-method--lg" :class="'ad-method--' + method.toLowerCase()">{{ method.toUpperCase() }}</span>
+      <span class="as-method as-method--lg" :class="'as-method--' + method.toLowerCase()">{{ method.toUpperCase() }}</span>
       <div class="req-url" :title="exampleUrl">
         <span class="req-base">{{ baseUrl }}</span>
         <span class="req-path">
@@ -180,7 +189,7 @@ function statusClass(code: string): string {
         </span>
       </div>
       <el-tooltip content="复制请求地址（含示例参数）" placement="top">
-        <button class="ad-icon-btn" aria-label="复制请求地址" @click="copyText(exampleUrl, '请求地址已复制')">
+        <button class="as-icon-btn" aria-label="复制请求地址" @click="copyText(exampleUrl, '请求地址已复制')">
           <el-icon><Link /></el-icon>
         </button>
       </el-tooltip>
@@ -189,12 +198,26 @@ function statusClass(code: string): string {
       </button>
     </div>
 
-    <!-- 授权提示 -->
-    <div v-if="securityNames.length" class="auth-strip" :class="{ 'is-on': authorizedCount > 0 }">
-      <el-icon><Lock /></el-icon>
-      <span class="auth-strip-text">此接口需要授权（{{ securityNames.join("、") }}）</span>
-      <span class="auth-strip-state">{{ authorizedCount ? `已配置 ${authorizedCount}/${securityNames.length}` : "未配置" }}</span>
-      <button class="auth-strip-btn" @click="emit('open-settings', 'auth')">{{ authorizedCount ? "修改授权" : "去授权" }}</button>
+    <!-- 授权状态：凭据与实际生效位置同时可见 -->
+    <div class="auth-strip" :class="securityNames.length ? { 'is-on': authReady } : 'is-public'">
+      <el-icon><Lock v-if="securityNames.length" /><CircleCheck v-else /></el-icon>
+      <div class="auth-strip-content">
+        <div class="auth-strip-heading">
+          <span class="auth-strip-text">{{ securityNames.length ? `此接口需要授权（${securityNames.join("、")}）` : "公开接口，无需授权" }}</span>
+          <span class="auth-strip-state">{{ securityNames.length ? (authExpired ? "凭据已过期" : authReady ? "凭据已就绪" : "待配置") : "不附加授权" }}</span>
+        </div>
+        <div v-if="securityNames.length && authReady" class="auth-strip-preview">
+          <template v-if="Object.keys(authHeaders).length">
+            <code v-for="(value, key) in authHeaders" :key="key" class="auth-header-line">
+              <span>{{ key }}</span><span>{{ displayHeaderValue(String(key), value) }}</span>
+            </code>
+          </template>
+          <span v-else class="auth-strip-summary">{{ authReadyText }}</span>
+        </div>
+        <p v-if="authWarningText" class="auth-strip-expired">{{ authWarningText }}</p>
+        <p v-else-if="securityNames.length && !authReady" class="auth-strip-summary">尚未配置此接口需要的凭据，授权请求头不会附加。</p>
+      </div>
+      <button v-if="securityNames.length" class="auth-strip-btn" @click="emit('open-settings', 'auth')">{{ authorizedCount ? "修改授权" : "去授权" }}</button>
     </div>
 
     <!-- 请求参数（只读文档） -->
@@ -329,9 +352,9 @@ function statusClass(code: string): string {
 </template>
 
 <style scoped>
-.endpoint { display: flex; flex-direction: column; gap: var(--ad-gap); }
+.endpoint { display: flex; flex-direction: column; gap: var(--as-gap); }
 /* 入场 stagger：backwards fill 不覆盖 hover 位移 */
-.endpoint > * { animation: ad-rise 0.4s var(--ad-ease) backwards; }
+.endpoint > * { animation: as-rise 0.4s var(--as-ease) backwards; }
 .endpoint > *:nth-child(2) { animation-delay: 0.05s; }
 .endpoint > *:nth-child(3) { animation-delay: 0.1s; }
 .endpoint > *:nth-child(4) { animation-delay: 0.15s; }
@@ -340,103 +363,115 @@ function statusClass(code: string): string {
 /* 标题 */
 .ep-head { padding: 2px 2px 0; }
 .ep-back { margin-bottom: 16px; }
-.ep-back-index { margin-right: 5px; font-family: var(--ad-font-mono); font-size: 11px; font-weight: 600; color: var(--ad-text-tertiary); }
-.ep-meta { margin: 8px 0 0; font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); }
+.ep-back-index { margin-right: 5px; font-family: var(--as-font-mono); font-size: 11px; font-weight: 600; color: var(--as-text-tertiary); }
+.ep-meta { margin: 8px 0 0; font-size: var(--as-fs-aux); color: var(--as-text-tertiary); }
 .ep-title-row { display: flex; align-items: center; gap: 10px; }
-.ep-title { font-family: var(--ad-font-display); font-size: var(--ad-fs-page-title); font-weight: 600; letter-spacing: -0.02em; margin: 0; color: var(--ad-text); line-height: 1.3; }
+.ep-title { font-family: var(--as-font-display); font-size: var(--as-fs-page-title); font-weight: 600; letter-spacing: -0.02em; margin: 0; color: var(--as-text); line-height: 1.3; }
 .ep-title:focus { outline: none; }
-.ep-deprecated { font-size: 11px; font-weight: 600; color: var(--ad-danger-text); background: var(--ad-danger-bg); border-radius: var(--ad-radius-pill); padding: 2px 10px; }
+.ep-deprecated { font-size: 11px; font-weight: 600; color: var(--as-danger-text); background: var(--as-danger-bg); border-radius: var(--as-radius-pill); padding: 2px 10px; }
 .ep-head-actions { margin-left: auto; display: flex; gap: 4px; }
-.ep-desc { font-size: var(--ad-fs-secondary); color: var(--ad-text-secondary); margin: 10px 0 0; white-space: pre-wrap; line-height: 1.8; }
+.ep-desc { font-size: var(--as-fs-secondary); color: var(--as-text-secondary); margin: 10px 0 0; white-space: pre-wrap; line-height: 1.8; }
 
 /* 请求地址条 */
-.req-bar { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; background: var(--ad-bg); border: 1px solid var(--ad-border); border-radius: var(--ad-radius-lg); box-shadow: var(--ad-shadow-sm); }
-.req-url { flex: 1; min-width: 0; display: flex; align-items: center; height: 36px; padding: 0 12px; background: var(--ad-bg-subtle); border-radius: var(--ad-radius); overflow: hidden; }
-.req-base { flex-shrink: 0; max-width: 46%; font-family: var(--ad-font-mono); font-size: var(--ad-fs-secondary); color: var(--ad-text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.req-path { flex: 1; min-width: 0; font-family: var(--ad-font-mono); font-size: var(--ad-fs-secondary); color: var(--ad-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.req-path .is-param { color: var(--ad-primary); font-weight: 600; }
+.req-bar { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; background: var(--as-bg); border: 1px solid var(--as-border); border-radius: var(--as-radius-lg); box-shadow: var(--as-shadow-sm); }
+.req-url { flex: 1; min-width: 0; display: flex; align-items: center; height: 36px; padding: 0 12px; background: var(--as-bg-subtle); border-radius: var(--as-radius); overflow: hidden; }
+.req-base { flex-shrink: 0; max-width: 46%; font-family: var(--as-font-mono); font-size: var(--as-fs-secondary); color: var(--as-text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.req-path { flex: 1; min-width: 0; font-family: var(--as-font-mono); font-size: var(--as-fs-secondary); color: var(--as-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.req-path .is-param { color: var(--as-primary); font-weight: 600; }
 /* 调试 = 品牌时刻：渐变 + 品牌投影 + hover 上浮 1px */
-.debug-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 18px; font-size: var(--ad-fs-secondary); font-weight: 500; color: var(--ad-on-primary); background: var(--ad-primary-grad); border: none; border-radius: var(--ad-radius); cursor: pointer; box-shadow: var(--ad-brand-shadow); transition: box-shadow var(--ad-duration), transform var(--ad-duration); }
-.debug-btn:hover { box-shadow: var(--ad-brand-shadow-hover); transform: translateY(-1px); }
+.debug-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 18px; font-size: var(--as-fs-secondary); font-weight: 500; color: var(--as-on-primary); background: var(--as-primary-grad); border: none; border-radius: var(--as-radius); cursor: pointer; box-shadow: var(--as-brand-shadow); transition: box-shadow var(--as-duration), transform var(--as-duration); }
+.debug-btn:hover { box-shadow: var(--as-brand-shadow-hover); transform: translateY(-1px); }
 .debug-btn:active { transform: translateY(0); }
 .debug-btn .el-icon { font-size: 15px; }
 
-/* 授权条 */
-.auth-strip { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: var(--ad-fs-secondary); color: var(--ad-warning-text); background: var(--ad-warning-bg); border: 1px solid color-mix(in srgb, var(--ad-warning) 24%, transparent); border-radius: var(--ad-radius); }
-.auth-strip.is-on { color: var(--ad-success-text); background: var(--ad-success-bg); border-color: color-mix(in srgb, var(--ad-success) 24%, transparent); }
-.auth-strip-text { flex: 1; }
-.auth-strip-state { opacity: 0.85; font-size: var(--ad-fs-aux); }
-.auth-strip-btn { padding: 2px 12px; font-size: var(--ad-fs-aux); font-weight: 600; color: inherit; background: var(--ad-bg); border: 1px solid currentColor; border-radius: var(--ad-radius-pill); cursor: pointer; transition: background var(--ad-duration); }
-.auth-strip-btn:hover { background: var(--ad-hover); }
+/* 授权条：状态与真实请求头预览 */
+.auth-strip { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; font-size: var(--as-fs-secondary); color: var(--as-warning-text); background: var(--as-warning-bg); border: 1px solid color-mix(in srgb, var(--as-warning) 24%, transparent); border-radius: var(--as-radius); }
+.auth-strip > .el-icon { flex-shrink: 0; margin-top: 3px; }
+.auth-strip.is-on { color: var(--as-success-text); background: var(--as-success-bg); border-color: color-mix(in srgb, var(--as-success) 24%, transparent); }
+.auth-strip.is-public { color: var(--as-text-secondary); background: var(--as-bg-subtle); border-color: var(--as-border-soft); }
+.auth-strip-content { flex: 1; min-width: 0; }
+.auth-strip-heading { display: flex; align-items: center; gap: 10px; }
+.auth-strip-text { flex: 1; min-width: 0; }
+.auth-strip-state { flex-shrink: 0; font-size: var(--as-fs-aux); font-weight: 500; }
+.auth-strip-preview { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.auth-header-line { display: flex; flex-wrap: wrap; gap: 4px 10px; font-family: var(--as-font-mono); font-size: var(--as-fs-aux); line-height: 1.5; color: var(--as-text-secondary); overflow-wrap: anywhere; }
+.auth-header-line > span:first-child { color: var(--as-text); font-weight: 600; }
+.auth-strip-summary { margin: 7px 0 0; font-size: var(--as-fs-aux); line-height: 1.6; color: var(--as-text-secondary); }
+.auth-strip-expired { margin: 7px 0 0; font-size: var(--as-fs-aux); line-height: 1.6; color: var(--as-warning-text); }
+.auth-strip-btn { flex-shrink: 0; padding: 3px 12px; font-size: var(--as-fs-aux); font-weight: 600; color: inherit; background: var(--as-bg); border: 1px solid currentColor; border-radius: var(--as-radius-pill); cursor: pointer; transition: background var(--as-duration); }
+.auth-strip-btn:hover { background: var(--as-hover); }
 
 /* 卡片 */
-.ep-card { background: var(--ad-bg); border: 1px solid var(--ad-border); border-radius: var(--ad-radius-lg); box-shadow: var(--ad-shadow-sm); overflow: hidden; }
-.card-head { display: flex; align-items: center; gap: 9px; padding: 16px 20px; border-bottom: 1px solid var(--ad-border-soft); }
-.card-title { font-size: var(--ad-fs-card-title); font-weight: 600; margin: 0; color: var(--ad-text); letter-spacing: -0.01em; }
-.card-count { font-size: var(--ad-fs-aux); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ad-text-tertiary); background: var(--ad-bg-subtle); border-radius: var(--ad-radius-pill); padding: 1px 9px; line-height: 16px; }
-.ct-badge { padding: 1px 7px; }
+.ep-card { background: var(--as-bg); border: 1px solid var(--as-border); border-radius: var(--as-radius-lg); box-shadow: var(--as-shadow-sm); overflow: hidden; }
+.card-head { display: flex; align-items: center; gap: 9px; padding: 16px 20px; border-bottom: 1px solid var(--as-border-soft); }
+.card-title { font-size: var(--as-fs-card-title); font-weight: 600; margin: 0; color: var(--as-text); letter-spacing: -0.01em; }
+.card-count { font-size: var(--as-fs-aux); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--as-text-tertiary); background: var(--as-bg-subtle); border-radius: var(--as-radius-pill); padding: 1px 9px; line-height: 16px; }
+.ct-badge { font-size: var(--as-fs-aux); font-family: var(--as-font-mono); color: var(--as-text-tertiary); background: var(--as-bg-subtle); border-radius: var(--as-radius-sm); padding: 1px 7px; }
 .card-head-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .card-body { padding: 20px; }
 .card-body.is-flush { padding: 0; }
-.card-desc { font-size: var(--ad-fs-secondary); color: var(--ad-text-tertiary); margin: 0 0 12px; line-height: 1.7; }
+.card-desc { font-size: var(--as-fs-secondary); color: var(--as-text-tertiary); margin: 0 0 12px; line-height: 1.7; }
 
 /* 参数文档行 */
 .pgroup { margin-bottom: 20px; }
 .pgroup:last-child { margin-bottom: 0; }
-.pgroup-title { display: flex; align-items: center; gap: 8px; font-size: var(--ad-fs-aux); font-weight: 600; color: var(--ad-text-secondary); margin-bottom: 6px; letter-spacing: 0.01em; }
-.pgroup-tip { margin: 10px 0 0; font-size: var(--ad-fs-aux); line-height: 1.6; color: var(--ad-text-tertiary); }
+.pgroup-title { display: flex; align-items: center; gap: 8px; font-size: var(--as-fs-aux); font-weight: 600; color: var(--as-text-secondary); margin-bottom: 6px; letter-spacing: 0.01em; }
+.pgroup-tip { margin: 10px 0 0; font-size: var(--as-fs-aux); line-height: 1.6; color: var(--as-text-tertiary); }
 /* 参数行：字段 / 类型 / 说明三列对齐，示例落在说明列下方 */
-.drow { display: grid; grid-template-columns: minmax(120px, 190px) minmax(80px, 150px) minmax(0, 1fr); column-gap: 14px; row-gap: 5px; align-items: baseline; padding: 10px 0; border-bottom: 1px dashed var(--ad-border-soft); }
+.drow { display: grid; grid-template-columns: minmax(120px, 190px) minmax(80px, 150px) minmax(0, 1fr); column-gap: 14px; row-gap: 5px; align-items: baseline; padding: 10px 0; border-bottom: 1px dashed var(--as-border-soft); }
 .drow:last-child { border-bottom: none; }
 .dline { display: contents; }
-.dname { font-family: var(--ad-font-mono); font-size: var(--ad-fs-secondary); font-weight: 600; color: var(--ad-put); word-break: break-all; }
-.required-mark { margin-left: 3px; color: var(--ad-danger-text); font-weight: 700; }
-.dtype { font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); overflow-wrap: anywhere; }
-.ddesc { font-size: var(--ad-fs-secondary); color: var(--ad-text-secondary); line-height: 1.6; }
+.dname { font-family: var(--as-font-mono); font-size: var(--as-fs-secondary); font-weight: 600; color: var(--as-put); word-break: break-all; }
+.required-mark { margin-left: 3px; color: var(--as-danger-text); font-weight: 700; }
+.dtype { font-family: var(--as-font-mono); font-size: var(--as-fs-aux); color: var(--as-text-tertiary); overflow-wrap: anywhere; }
+.ddesc { font-size: var(--as-fs-secondary); color: var(--as-text-secondary); line-height: 1.6; }
 .dexample { grid-column: 3; display: flex; align-items: baseline; gap: 7px; }
-.dex-label { font-size: 11px; color: var(--ad-text-tertiary); flex-shrink: 0; }
-.dex-val { font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); color: var(--ad-text-secondary); background: var(--ad-bg-subtle); border-radius: var(--ad-radius-sm); padding: 1px 8px; word-break: break-all; }
+.dex-label { font-size: 11px; color: var(--as-text-tertiary); flex-shrink: 0; }
+.dex-val { font-family: var(--as-font-mono); font-size: var(--as-fs-aux); color: var(--as-text-secondary); background: var(--as-bg-subtle); border-radius: var(--as-radius-sm); padding: 1px 8px; word-break: break-all; }
 
 /* 全局请求头入口行 */
-.global-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding: 12px; background: var(--ad-bg-subtle); border: 1px dashed var(--ad-border-strong); border-radius: var(--ad-radius); }
-.global-ico { font-size: 14px; color: var(--ad-primary); }
-.global-label { font-size: var(--ad-fs-secondary); font-weight: 600; color: var(--ad-text); }
-.global-state { font-size: 11px; font-weight: 600; color: var(--ad-text-tertiary); background: var(--ad-bg-inset); border-radius: var(--ad-radius-pill); padding: 1px 8px; line-height: 15px; }
-.global-state.is-on { color: var(--ad-primary); background: var(--ad-primary-soft); }
-.global-hint { flex: 1; min-width: 200px; font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); line-height: 1.5; }
-.link-btn { gap: 2px; font-size: var(--ad-fs-aux); }
-.link-btn:hover { background: var(--ad-primary-soft); }
+.global-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding: 12px; background: var(--as-bg-subtle); border: 1px dashed var(--as-border-strong); border-radius: var(--as-radius); }
+.global-ico { font-size: 14px; color: var(--as-primary); }
+.global-label { font-size: var(--as-fs-secondary); font-weight: 600; color: var(--as-text); }
+.global-state { font-size: 11px; font-weight: 600; color: var(--as-text-tertiary); background: var(--as-bg-inset); border-radius: var(--as-radius-pill); padding: 1px 8px; line-height: 15px; }
+.global-state.is-on { color: var(--as-primary); background: var(--as-primary-soft); }
+.global-hint { flex: 1; min-width: 200px; font-size: var(--as-fs-aux); color: var(--as-text-tertiary); line-height: 1.5; }
+.link-btn { display: inline-flex; align-items: center; gap: 2px; font-size: var(--as-fs-aux); font-weight: 600; color: var(--as-primary); background: transparent; border: none; cursor: pointer; padding: 2px 6px; border-radius: var(--as-radius-sm); }
+.link-btn:hover { background: var(--as-primary-soft); }
 .link-btn .el-icon { font-size: 11px; }
 
 /* 迷你分段 */
-.mini-seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--ad-bg-subtle); border-radius: var(--ad-radius); }
-.mini-seg button { min-width: 52px; height: 24px; padding: 0 12px; font-size: var(--ad-fs-aux); font-weight: 500; color: var(--ad-text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: background var(--ad-duration), color var(--ad-duration); }
-.mini-seg button.active { color: var(--ad-primary); background: var(--ad-bg); box-shadow: var(--ad-shadow-sm); font-weight: 600; }
+.mini-seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--as-bg-subtle); border-radius: var(--as-radius); }
+.mini-seg button { min-width: 52px; height: 24px; padding: 0 12px; font-size: var(--as-fs-aux); font-weight: 500; color: var(--as-text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: background var(--as-duration), color var(--as-duration); }
+.mini-seg button.active { color: var(--as-primary); background: var(--as-bg); box-shadow: var(--as-shadow-sm); font-weight: 600; }
 
-/* 编辑器提示 / 代码块 */
-.editor-hint { margin-left: auto; font-size: 11px; color: var(--ad-text-tertiary); }
+/* 工具条 / 代码块 */
+.editor-toolbar { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.tool-btn { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; font-size: var(--as-fs-aux); font-weight: 500; color: var(--as-text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: color var(--as-duration), background var(--as-duration); }
+.tool-btn:hover { color: var(--as-primary); background: var(--as-hover); }
+.editor-hint { margin-left: auto; font-size: 11px; color: var(--as-text-tertiary); }
 .editor-hint.left { margin-left: 0; margin-right: auto; }
-.resp-pre { padding: 14px 16px; background: var(--ad-bg-code); border: 1px solid var(--ad-border-soft); border-radius: var(--ad-radius); max-height: 440px; overflow: auto; }
+.resp-pre { margin: 0; padding: 14px 16px; background: var(--as-bg-code); border: 1px solid var(--as-border-soft); border-radius: var(--as-radius); font-family: var(--as-font-mono); font-size: var(--as-fs-aux); line-height: 1.7; color: var(--as-text); white-space: pre-wrap; word-break: break-word; max-height: 440px; overflow: auto; }
 
 /* 响应定义 */
-.doc-resp { padding: 12px 0; border-bottom: 1px solid var(--ad-border-soft); }
+.doc-resp { padding: 12px 0; border-bottom: 1px solid var(--as-border-soft); }
 .doc-resp:first-child { padding-top: 0; }
 .doc-resp:last-child { border-bottom: none; padding-bottom: 0; }
 .doc-resp-head { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
-.status-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 22px; padding: 0 10px; font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); font-weight: 600; font-variant-numeric: tabular-nums; border-radius: var(--ad-radius-pill); }
-.status-pill.is-success { color: var(--ad-success-text); background: var(--ad-success-bg); }
-.status-pill.is-warning { color: var(--ad-warning-text); background: var(--ad-warning-bg); }
-.status-pill.is-danger { color: var(--ad-danger-text); background: var(--ad-danger-bg); }
-.status-pill.is-other { color: var(--ad-info-text); background: var(--ad-info-bg); }
-.doc-resp-desc { font-size: var(--ad-fs-secondary); color: var(--ad-text-secondary); }
-.doc-resp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ad-gap); align-items: start; }
+.status-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 22px; padding: 0 10px; font-family: var(--as-font-mono); font-size: var(--as-fs-aux); font-weight: 600; font-variant-numeric: tabular-nums; border-radius: var(--as-radius-pill); }
+.status-pill.is-success { color: var(--as-success-text); background: var(--as-success-bg); }
+.status-pill.is-warning { color: var(--as-warning-text); background: var(--as-warning-bg); }
+.status-pill.is-danger { color: var(--as-danger-text); background: var(--as-danger-bg); }
+.status-pill.is-other { color: var(--as-info-text); background: var(--as-info-bg); }
+.doc-resp-desc { font-size: var(--as-fs-secondary); color: var(--as-text-secondary); }
+.doc-resp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--as-gap); align-items: start; }
 .doc-resp-grid.single { grid-template-columns: 1fr; }
 /* 纯状态码响应：两列紧凑排布 */
 .card-body.is-compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 24px; }
 .card-body.is-compact .doc-resp { padding: 6px 0; border-bottom: none; }
 .card-body.is-compact .doc-resp-head { margin-bottom: 0; }
 .dr-col { min-width: 0; }
-.dr-col-label { font-size: var(--ad-fs-aux); font-weight: 600; letter-spacing: 0.04em; color: var(--ad-text-tertiary); margin-bottom: 7px; }
+.dr-col-label { font-size: var(--as-fs-aux); font-weight: 600; letter-spacing: 0.04em; color: var(--as-text-tertiary); margin-bottom: 7px; }
 .dr-col .resp-pre { max-height: 360px; }
 
 @media (max-width: 900px) {
@@ -446,5 +481,8 @@ function statusClass(code: string): string {
   .dexample { grid-column: 1; }
   .req-base { max-width: 38%; }
   .global-hint { min-width: 100%; order: 5; }
+  .auth-strip { flex-wrap: wrap; }
+  .auth-strip-content { flex-basis: calc(100% - 26px); }
+  .auth-strip-btn { margin-left: 24px; }
 }
 </style>

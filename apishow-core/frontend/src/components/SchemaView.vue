@@ -124,24 +124,24 @@ const treeProps = { children: "children" };
 </template>
 
 <style scoped>
-.schema-wrap { border: 1px solid var(--ad-border); border-radius: var(--ad-radius); overflow: hidden; }
+.schema-wrap { border: 1px solid var(--as-border); border-radius: var(--as-radius); overflow: hidden; }
 .schema-table {
-  --el-table-border-color: var(--ad-border-soft);
-  --el-table-header-bg-color: var(--ad-bg-subtle);
-  --el-table-row-hover-bg-color: var(--ad-hover);
-  --el-table-bg-color: var(--ad-bg);
-  --el-table-tr-bg-color: var(--ad-bg);
-  --el-table-expanded-cell-bg-color: var(--ad-bg);
+  --el-table-border-color: var(--as-border-soft);
+  --el-table-header-bg-color: var(--as-bg-subtle);
+  --el-table-row-hover-bg-color: var(--as-hover);
+  --el-table-bg-color: var(--as-bg);
+  --el-table-tr-bg-color: var(--as-bg);
+  --el-table-expanded-cell-bg-color: var(--as-bg);
   width: 100%;
 }
-.schema-table :deep(.el-table__header th) { font-size: var(--ad-fs-aux); font-weight: 600; color: var(--ad-text-tertiary); background: var(--ad-bg-subtle); border-bottom: 1px solid var(--ad-border-soft); padding: 10px 0; }
-.schema-table :deep(.el-table__cell) { padding: 10px 0; font-size: var(--ad-fs-secondary); border-bottom: 1px solid var(--ad-border-soft); }
+.schema-table :deep(.el-table__header th) { font-size: var(--as-fs-aux); font-weight: 600; color: var(--as-text-tertiary); background: var(--as-bg-subtle); border-bottom: 1px solid var(--as-border-soft); padding: 10px 0; }
+.schema-table :deep(.el-table__cell) { padding: 10px 0; font-size: var(--as-fs-secondary); border-bottom: 1px solid var(--as-border-soft); }
 .schema-table :deep(.el-table__inner-wrapper::before) { display: none; }
 .schema-table :deep(.el-table__row:last-child .el-table__cell) { border-bottom: none; }
-.schema-table :deep(.el-table__expand-icon) { color: var(--ad-text-tertiary); }
-.schema-name { font-family: var(--ad-font-mono); font-size: var(--ad-fs-secondary); font-weight: 600; color: var(--ad-put); }
-.schema-type { font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); }
-.required-mark { margin-left: 3px; color: var(--ad-danger-text, var(--ad-danger)); font-weight: 700; }
-.schema-desc { color: var(--ad-text-secondary); font-size: var(--ad-fs-secondary); line-height: 1.5; }
-.schema-example { font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); color: var(--ad-text-secondary); word-break: break-all; }
+.schema-table :deep(.el-table__expand-icon) { color: var(--as-text-tertiary); }
+.schema-name { font-family: var(--as-font-mono); font-size: var(--as-fs-secondary); font-weight: 600; color: var(--as-put); }
+.schema-type { font-family: var(--as-font-mono); font-size: var(--as-fs-aux); color: var(--as-text-tertiary); }
+.required-mark { margin-left: 3px; color: var(--as-danger-text, var(--as-danger)); font-weight: 700; }
+.schema-desc { color: var(--as-text-secondary); font-size: var(--as-fs-secondary); line-height: 1.5; }
+.schema-example { font-family: var(--as-font-mono); font-size: var(--as-fs-aux); color: var(--as-text-secondary); word-break: break-all; }
 </style>

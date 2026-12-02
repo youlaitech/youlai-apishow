@@ -43,6 +43,6 @@ const tileStyle = computed(() =>
 </template>
 
 <style scoped>
-.brand-logo { width: 28px; height: 28px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: var(--ad-radius); background: var(--ad-bg); box-shadow: none; border: 1px solid var(--ad-border); overflow: hidden; }
+.brand-logo { width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: var(--as-radius); background: var(--as-bg); box-shadow: none; border: 1px solid var(--as-border); overflow: hidden; }
 .brand-logo img { width: 100%; height: 100%; object-fit: contain; padding: 3px; box-sizing: border-box; }
 </style>

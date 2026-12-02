@@ -5,6 +5,7 @@
  * Base URL 为空时回退到文档 servers[0] 或当前站点。
  */
 import { ref, watch } from "vue";
+import { getScopedItem, setScopedItem, removeScopedItem } from "./scope";
 
 const THEME_KEY = "apishow-theme";
 const BASEURL_KEY = "apishow-base-url";
@@ -43,11 +44,7 @@ watch(theme, (val) => {
 });
 
 function loadBaseUrl(): string {
-  try {
-    return localStorage.getItem(BASEURL_KEY) || "";
-  } catch {
-    return "";
-  }
+  return getScopedItem(BASEURL_KEY) || "";
 }
 
 /** 全局 Base URL 覆盖；空串表示自动（文档 servers[0] / 当前站点） */
@@ -55,10 +52,11 @@ export const globalBaseUrl = ref<string>(loadBaseUrl());
 
 export function setGlobalBaseUrl(value: string) {
   globalBaseUrl.value = value.trim().replace(/\/$/, "");
-  try {
-    if (globalBaseUrl.value) localStorage.setItem(BASEURL_KEY, globalBaseUrl.value);
-    else localStorage.removeItem(BASEURL_KEY);
-  } catch {
-    // ignore
-  }
+  if (globalBaseUrl.value) setScopedItem(BASEURL_KEY, globalBaseUrl.value);
+  else removeScopedItem(BASEURL_KEY);
+}
+
+/** 网关切换服务后读取该服务的 Base URL。 */
+export function setBaseUrlScope() {
+  globalBaseUrl.value = loadBaseUrl();
 }

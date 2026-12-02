@@ -69,9 +69,9 @@ defineExpose({ open, download });
 
 <style scoped>
 .oas-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-.oas-chip { font-size: var(--ad-fs-aux); font-weight: 600; font-family: var(--ad-font-mono); font-variant-numeric: tabular-nums; color: var(--ad-text-secondary); background: var(--ad-bg-subtle); border-radius: var(--ad-radius-pill); padding: 3px 10px; }
-.oas-chip.is-primary { color: var(--ad-primary); background: var(--ad-primary-soft); }
-.oas-file { margin-left: auto; font-size: var(--ad-fs-aux); font-family: var(--ad-font-mono); color: var(--ad-text-tertiary); }
-.oas-pre { margin: 0; padding: 14px 16px; background: var(--ad-bg-code); border: 1px solid var(--ad-border-soft); border-radius: var(--ad-radius); font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); line-height: 1.7; color: var(--ad-text); white-space: pre-wrap; word-break: break-word; max-height: 62vh; overflow: auto; }
-.oas-foot-note { float: left; font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); line-height: 36px; }
+.oas-chip { font-size: var(--as-fs-aux); font-weight: 600; font-family: var(--as-font-mono); font-variant-numeric: tabular-nums; color: var(--as-text-secondary); background: var(--as-bg-subtle); border-radius: var(--as-radius-pill); padding: 3px 10px; }
+.oas-chip.is-primary { color: var(--as-primary); background: var(--as-primary-soft); }
+.oas-file { margin-left: auto; font-size: var(--as-fs-aux); font-family: var(--as-font-mono); color: var(--as-text-tertiary); }
+.oas-pre { margin: 0; padding: 14px 16px; background: var(--as-bg-code); border: 1px solid var(--as-border-soft); border-radius: var(--as-radius); font-family: var(--as-font-mono); font-size: var(--as-fs-aux); line-height: 1.7; color: var(--as-text); white-space: pre-wrap; word-break: break-word; max-height: 62vh; overflow: auto; }
+.oas-foot-note { float: left; font-size: var(--as-fs-aux); color: var(--as-text-tertiary); line-height: 36px; }
 </style>

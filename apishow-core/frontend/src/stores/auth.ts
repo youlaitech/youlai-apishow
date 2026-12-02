@@ -2,6 +2,7 @@
  * 全局认证信息：按 securityScheme 名称保存，默认存 localStorage，取消记住后仅存 sessionStorage。
  */
 import { ref } from "vue";
+import { getScopedItem, setScopedItem, removeScopedItem, scopedStorageKey } from "./scope";
 
 const STORAGE_KEY = "apishow-auth-values";
 const REMEMBER_KEY = "apishow-auth-remember";
@@ -35,23 +36,23 @@ export const rememberAuth = ref(readRemember());
 
 function load(): Record<string, string> {
   try {
-    const localValues = parseValues(localStorage.getItem(STORAGE_KEY));
-    const sessionValues = parseValues(sessionStorage.getItem(STORAGE_KEY));
+    const localValues = parseValues(getScopedItem(STORAGE_KEY));
+    const sessionValues = parseValues(sessionStorage.getItem(scopedStorageKey(STORAGE_KEY)));
     let values: Record<string, string>;
 
     if (rememberAuth.value) {
       // 默认记住授权后，兼容迁移旧版仅保存在当前标签页的凭据
       values = Object.keys(localValues).length ? localValues : sessionValues;
-      sessionStorage.removeItem(STORAGE_KEY);
-      if (Object.keys(values).length) localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
+      sessionStorage.removeItem(scopedStorageKey(STORAGE_KEY));
+      if (Object.keys(values).length) setScopedItem(STORAGE_KEY, JSON.stringify(values));
     } else {
       values = sessionValues;
       if (!Object.keys(sessionValues).length && Object.keys(localValues).length) {
         values = localValues;
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(localValues));
+        sessionStorage.setItem(scopedStorageKey(STORAGE_KEY), JSON.stringify(localValues));
       }
       // 未开启记住授权时迁移并清除旧版留在 localStorage 中的凭据
-      localStorage.removeItem(STORAGE_KEY);
+      removeScopedItem(STORAGE_KEY);
     }
 
     const legacy = localStorage.getItem(LEGACY_TOKEN_KEY);
@@ -69,8 +70,8 @@ function persist() {
   try {
     const target = rememberAuth.value ? localStorage : sessionStorage;
     const stale = rememberAuth.value ? sessionStorage : localStorage;
-    target.setItem(STORAGE_KEY, JSON.stringify(authValues.value));
-    stale.removeItem(STORAGE_KEY);
+    target.setItem(scopedStorageKeyFor(STORAGE_KEY), JSON.stringify(authValues.value));
+    stale.removeItem(scopedStorageKeyFor(STORAGE_KEY));
   } catch {
     // 存储不可用时只保留内存中的值
   }
@@ -101,14 +102,24 @@ export function setAuthValue(name: string, value: string) {
   persist();
 }
 
+/** 切换当前文档服务，并加载该服务独立的凭据。 */
+export function setAuthScope() {
+  authValues.value = load();
+}
+
+/** 当前作用域的实际存储键。 */
+function scopedStorageKeyFor(base: string): string {
+  return scopedStorageKey(base);
+}
+
 /**
  * 清空全部认证信息
  */
 export function clearAuthValues() {
   authValues.value = {};
   try {
-    localStorage.removeItem(STORAGE_KEY);
-    sessionStorage.removeItem(STORAGE_KEY);
+    removeScopedItem(STORAGE_KEY);
+    sessionStorage.removeItem(scopedStorageKey(STORAGE_KEY));
     localStorage.removeItem(LEGACY_TOKEN_KEY);
   } catch {
     // 忽略存储异常

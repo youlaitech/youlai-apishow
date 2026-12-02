@@ -102,38 +102,38 @@ const schemaCommentPlugin = ViewPlugin.fromClass(
 const editorTheme = EditorView.theme({
   "&": {
     height: "100%",
-    backgroundColor: "var(--ad-bg-code)",
-    color: "var(--ad-text)",
-    border: "1px solid var(--ad-border)",
-    borderRadius: "var(--ad-radius)",
+    backgroundColor: "var(--as-bg-code)",
+    color: "var(--as-text)",
+    border: "1px solid var(--as-border)",
+    borderRadius: "var(--as-radius)",
     fontSize: "12px",
     overflow: "hidden",
   },
   "&.cm-focused": {
     outline: "none",
-    borderColor: "var(--ad-primary)",
-    boxShadow: "0 0 0 1px var(--ad-primary) inset, 0 0 0 3px var(--ad-primary-soft) inset",
+    borderColor: "var(--as-primary)",
+    boxShadow: "0 0 0 1px var(--as-primary) inset, 0 0 0 3px var(--as-primary-soft) inset",
   },
   ".cm-scroller": {
     overflow: "auto",
-    fontFamily: "var(--ad-font-mono)",
+    fontFamily: "var(--as-font-mono)",
     lineHeight: "1.7",
   },
   ".cm-content": {
     padding: "10px 0",
-    caretColor: "var(--ad-text)",
+    caretColor: "var(--as-text)",
   },
   ".cm-line": {
     padding: "0 14px",
   },
   ".cm-cursor": {
-    borderLeftColor: "var(--ad-text)",
+    borderLeftColor: "var(--as-text)",
   },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
-    backgroundColor: "var(--ad-primary-soft-2)",
+    backgroundColor: "var(--as-primary-soft-2)",
   },
   ".cm-schema-comment": {
-    color: "var(--ad-text-tertiary)",
+    color: "var(--as-text-tertiary)",
     opacity: "0.62",
     fontStyle: "italic",
     userSelect: "none",

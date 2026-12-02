@@ -22,10 +22,12 @@ import SchemaJsonEditor from "./SchemaJsonEditor.vue";
 import RequestCodePanel from "./RequestCodePanel.vue";
 import MockValueDropdown from "./MockValueDropdown.vue";
 import { authValues, setAuthValue } from "../stores/auth";
+import { setCredentialOrigin } from "../stores/auth-origin";
 import { customHeaders, headerRecord } from "../stores/headers";
 import { saveDebugHistory } from "../stores/debug-history";
 import { isSecretScheme, statusTextOf, statusTypeOf, formatBytes } from "../utils/request";
 import { useApiOperation, type ParamInfo } from "../composables/useApiOperation";
+import { buildFinalHeaderPreview, displayHeaderValue, type HeaderPreview } from "../utils/auth-preview";
 
 const props = defineProps<{
   open: boolean;
@@ -165,8 +167,15 @@ function authPlaceholder(name: string): string {
   return "参数值";
 }
 function saveAuth(name: string) {
-  setAuthValue(name, (authDraft[name] || "").trim());
+  const value = (authDraft[name] || "").trim();
+  setAuthValue(name, value);
+  if (value) setCredentialOrigin(name, "手动填写");
 }
+
+const authReady = computed(() => securityNames.value.length > 0 && authorizedCount.value === securityNames.value.length);
+const revealPreviewHeaders = ref(false);
+
+/* ===================== 最终请求 ===================== */
 
 const finalUrl = computed(() => {
   let url = props.path;
@@ -185,16 +194,22 @@ const finalUrl = computed(() => {
   return props.baseUrl + url;
 });
 
-const allHeaders = computed<Record<string, string>>(() => {
-  const headers: Record<string, string> = {};
-  if (hasBody.value) headers["Content-Type"] = "application/json";
-  Object.assign(headers, headerRecord());
-  for (const row of headerRows.value) {
-    if (row.enabled && row.key.trim() && row.value) headers[row.key.trim()] = row.value;
-  }
-  Object.assign(headers, authHeaders.value);
-  return headers;
-});
+const finalHeaders = computed(() => buildFinalHeaderPreview({
+  contentType: hasBody.value ? "application/json" : undefined,
+  globalHeaders: headerRecord(),
+  operationHeaders: headerRows.value,
+  authHeaders: authHeaders.value,
+}));
+// 真实发送直接使用同一份最终预览数据，避免界面显示与实际请求不一致
+const allHeaders = computed<Record<string, string>>(() => finalHeaders.value.headers);
+const effectiveHeaderPreviews = computed(() => finalHeaders.value.previews.filter((item) => item.source !== "overridden"));
+const headerSourceLabels: Record<HeaderPreview["source"], string> = {
+  auth: "授权",
+  global: "全局",
+  operation: "当前接口",
+  body: "请求体",
+  overridden: "已覆盖",
+};
 
 const enabledGlobals = computed(() => customHeaders.value.filter((h) => h.enabled && h.key.trim()));
 
@@ -307,10 +322,15 @@ async function sendRequest() {
     responseTab.value = "body";
     // 首次拿到响应且用户未手动拖过分隔条：响应区自动多分一些高度
     if (!splitTouched.value) splitPct.value = SPLIT_AFTER_SEND;
-    recordHistory(res.status);
-  } catch (e: any) {
+    saveDebugHistory({
+      method: props.method.toUpperCase(),
+      path: props.path,
+      status: res.status,
+      time: new Date().toLocaleTimeString(),
+    });
+  } catch (error: unknown) {
     if (requestId !== responseRequestId) return;
-    const canceled = axios.isCancel(e) || e?.code === "ERR_CANCELED";
+    const canceled = axios.isCancel(error) || (axios.isAxiosError(error) && error.code === "ERR_CANCELED");
     if (canceled) {
       if (requestTimedOut) {
         responseTime.value = Math.round(performance.now() - startTime);
@@ -326,7 +346,7 @@ async function sendRequest() {
     }
     responseTime.value = Math.round(performance.now() - startTime);
     responseStatus.value = 0;
-    responseBody.value = e.message || "请求失败";
+    responseBody.value = error instanceof Error ? error.message : "请求失败";
     if (!splitTouched.value) splitPct.value = SPLIT_AFTER_SEND;
     recordHistory(0);
   } finally {
@@ -377,10 +397,10 @@ const requestTabs = computed<TabItem[]>(() => {
   if (hasBody.value) {
     tabs.push({ key: "body", label: "Body" });
   }
-  const headerCount = enabledGlobals.value.length + headerRows.value.length + Object.keys(authHeaders.value).length;
+  const headerCount = finalHeaders.value.previews.length;
   tabs.push({ key: "headers", label: "Headers", badge: headerCount || undefined });
   if (securityNames.value.length) {
-    tabs.push({ key: "auth", label: "Auth", dot: authorizedCount.value ? "on" : "off" });
+    tabs.push({ key: "auth", label: "Auth", dot: authReady.value ? "on" : "off" });
   }
   if (cookieRows.value.length) tabs.push({ key: "cookie", label: "Cookie", badge: cookieRows.value.length });
   return tabs;
@@ -514,6 +534,7 @@ watch(() => [props.path, props.method], () => {
   clearResponse();
   initRows();
   initAuthDraft();
+  revealPreviewHeaders.value = false;
 });
 watch(
   () => props.open,
@@ -561,21 +582,56 @@ watch(
           <el-icon><VideoPlay /></el-icon>在线运行
         </div>
         <span class="dd-head-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> 发送</span>
-        <button class="ad-icon-btn" title="关闭 (Esc)" aria-label="关闭在线运行" @click="emit('close')">
+        <button class="as-icon-btn" title="关闭 (Esc)" aria-label="关闭在线运行" @click="emit('close')">
           <el-icon><Close /></el-icon>
         </button>
       </div>
 
       <!-- 请求行：实时反映 Path / Query 填写后的最终地址 -->
       <div class="dd-req">
-        <span class="ad-method" :class="'ad-method--' + method.toLowerCase()">{{ method.toUpperCase() }}</span>
+        <span class="as-method" :class="'as-method--' + method.toLowerCase()">{{ method.toUpperCase() }}</span>
         <span class="dd-path" :title="finalUrl">{{ finalUrl }}</span>
         <el-tooltip content="复制请求地址" placement="top">
-          <button class="ad-icon-btn" aria-label="复制请求地址" @click="copyText(finalUrl, '请求地址已复制')">
+          <button class="as-icon-btn" aria-label="复制请求地址" @click="copyText(finalUrl, '请求地址已复制')">
             <el-icon><Link /></el-icon>
           </button>
         </el-tooltip>
         <span v-if="sending" class="send-timer" aria-hidden="true">{{ elapsedSeconds }}s</span>
+        <el-popover placement="bottom-end" trigger="click" :width="460" popper-class="request-preview-popper">
+          <template #reference>
+            <button type="button" class="request-preview-btn" aria-label="预览最终请求头">
+              <el-icon><Postcard /></el-icon><span>请求预览</span>
+              <span class="request-preview-count">{{ effectiveHeaderPreviews.length }}</span>
+            </button>
+          </template>
+          <div class="request-preview">
+            <div class="request-preview-head">
+              <div>
+                <strong>最终请求头</strong>
+                <p>应用将发送的请求头；不含浏览器自动添加的 Origin 等</p>
+              </div>
+              <button type="button" class="tool-btn" :aria-pressed="revealPreviewHeaders" @click="revealPreviewHeaders = !revealPreviewHeaders">
+                <el-icon><View /></el-icon>{{ revealPreviewHeaders ? "隐藏敏感值" : "显示敏感值" }}
+              </button>
+            </div>
+            <div v-if="effectiveHeaderPreviews.length" class="request-preview-table" role="table" aria-label="最终请求头预览">
+              <div class="request-preview-labels" role="row"><span>请求头</span><span>值</span><span>来源</span></div>
+              <div v-for="item in effectiveHeaderPreviews" :key="item.key" class="request-preview-row" role="row">
+                <code class="request-preview-key" :title="item.key">{{ item.key }}</code>
+                <code class="request-preview-value" :title="revealPreviewHeaders ? item.value : undefined">{{ displayHeaderValue(item.key, item.value, revealPreviewHeaders) }}</code>
+                <span class="request-preview-source" :class="'is-' + item.source">{{ headerSourceLabels[item.source] }}</span>
+              </div>
+            </div>
+            <div v-else class="request-preview-empty">当前请求没有自定义请求头。</div>
+            <div v-if="finalHeaders.previews.some(item => item.source === 'overridden')" class="request-preview-overrides">
+              <span>被更高优先级覆盖</span>
+              <div v-for="item in finalHeaders.previews.filter(item => item.source === 'overridden')" :key="item.key + item.overriddenBy">
+                <code>{{ item.key }}</code><span>{{ headerSourceLabels[item.source] }}</span>
+                <span>→ {{ item.overriddenBy ? headerSourceLabels[item.overriddenBy] : "" }}</span>
+              </div>
+            </div>
+          </div>
+        </el-popover>
         <button
           v-if="sending"
           ref="cancelBtnRef"
@@ -604,7 +660,7 @@ watch(
               :key="tab.key"
               type="button"
               role="tab"
-              class="ad-tab"
+              class="as-tab"
               :class="{ active: requestTab === tab.key }"
               :aria-selected="requestTab === tab.key"
               @click="requestTab = tab.key"
@@ -612,12 +668,12 @@ watch(
               {{ tab.label }}
               <span
                 v-if="tab.badge !== undefined"
-                class="ad-tab-badge"
+                class="as-tab-badge"
                 :class="{ 'is-warn': tab.key === 'body' }"
               >{{ tab.badge }}</span>
               <span
                 v-else-if="tab.dot"
-                class="ad-tab-dot"
+                class="as-tab-dot"
                 :class="'is-' + tab.dot"
                 :title="tab.dot === 'on' ? '凭据已配置' : '凭据未配置'"
               ></span>
@@ -652,7 +708,7 @@ watch(
                   <MockValueDropdown v-model="row.value" />
                   <button
                     type="button"
-                    class="ad-icon-btn dd-del"
+                    class="as-icon-btn dd-del"
                     :disabled="row.required"
                     :title="row.required ? '必填参数不可移除' : '移除'"
                     @click="queryRows.splice(i, 1)"
@@ -722,7 +778,7 @@ watch(
                 <MockValueDropdown v-model="row.value" />
                 <button
                   type="button"
-                  class="ad-icon-btn dd-del"
+                  class="as-icon-btn dd-del"
                   :disabled="row.required"
                   :title="row.required ? '必填参数不可移除' : '移除'"
                   @click="headerRows.splice(i, 1)"
@@ -737,9 +793,13 @@ watch(
               >
                 <el-icon><Plus /></el-icon>添加 Header
               </button>
-              <p v-if="Object.keys(authHeaders).length" class="dd-tip">
-                授权头 {{ Object.keys(authHeaders).join("、") }} 将在发送时自动附加，可在「Auth」页签配置。
-              </p>
+              <div v-if="Object.keys(authHeaders).length" class="dd-auth-preview">
+                <span class="dd-auth-preview-title">当前接口将附加</span>
+                <code v-for="(value, key) in authHeaders" :key="key">
+                  {{ key }}: {{ displayHeaderValue(String(key), value) }}
+                </code>
+              </div>
+              <p v-if="securityNames.length && !authReady" class="dd-tip">当前接口的凭据尚未配置完整，不会附加对应授权请求头。</p>
             </template>
 
             <!-- Auth -->
@@ -805,7 +865,7 @@ watch(
                 :key="tab.key"
                 type="button"
                 role="tab"
-                class="ad-tab"
+                class="as-tab"
                 :class="{ active: responseTab === tab.key }"
                 :aria-selected="responseTab === tab.key"
                 @click="responseTab = tab.key"
@@ -870,30 +930,31 @@ watch(
 </template>
 
 <style scoped>
-.debug-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(820px, 100vw); display: flex; flex-direction: column; background: var(--ad-bg); border-left: 1px solid var(--ad-border-soft); box-shadow: var(--ad-shadow-pop); z-index: 70; transform: translateX(103%); visibility: hidden; transition: transform 0.28s cubic-bezier(0.32, 0.72, 0.28, 1), visibility 0.28s; }
+/* ===== 抽屉容器 ===== */
+.debug-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(820px, 100vw); display: flex; flex-direction: column; background: var(--as-bg); border-left: 1px solid var(--as-border-soft); box-shadow: var(--as-shadow-pop); z-index: 70; transform: translateX(103%); visibility: hidden; transition: transform 0.28s cubic-bezier(0.32, 0.72, 0.28, 1), visibility 0.28s; }
 .debug-drawer.is-open { transform: translateX(0); visibility: visible; }
 .debug-drawer:focus { outline: none; }
 /* 拖拽分隔条期间：禁止选中文本，光标全局保持 */
 .debug-drawer.is-dragging, .debug-drawer.is-dragging * { user-select: none !important; cursor: row-resize !important; }
 .dd-scrim { display: block; position: fixed; inset: 0; z-index: 65; background: transparent; }
 
-.dd-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--ad-border-soft); flex-shrink: 0; }
-.dd-title { display: flex; align-items: center; gap: 7px; font-size: var(--ad-fs-card-title); font-weight: 600; color: var(--ad-text); }
-.dd-title .el-icon { color: var(--ad-primary); font-size: 16px; }
-.dd-head-hint { margin-left: auto; font-size: 11px; color: var(--ad-text-tertiary); }
-.dd-head-hint kbd { padding: 1px 5px; font-family: var(--ad-font-mono); font-size: 10px; color: var(--ad-text-secondary); background: var(--ad-bg-subtle); border: 1px solid var(--ad-border); border-radius: var(--ad-radius-sm); }
+.dd-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--as-border-soft); flex-shrink: 0; }
+.dd-title { display: flex; align-items: center; gap: 7px; font-size: var(--as-fs-card-title); font-weight: 600; color: var(--as-text); }
+.dd-title .el-icon { color: var(--as-primary); font-size: 16px; }
+.dd-head-hint { margin-left: auto; font-size: 11px; color: var(--as-text-tertiary); }
+.dd-head-hint kbd { padding: 1px 5px; font-family: var(--as-font-mono); font-size: 10px; color: var(--as-text-secondary); background: var(--as-bg-subtle); border: 1px solid var(--as-border); border-radius: var(--as-radius-sm); }
 
 /* 请求行 */
-.dd-req { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--ad-border-soft); background: var(--ad-bg-subtle); flex-shrink: 0; }
-.dd-path { flex: 1; min-width: 0; font-family: var(--ad-font-mono); font-size: var(--ad-fs-secondary); color: var(--ad-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.send-timer { flex-shrink: 0; min-width: 28px; font-family: var(--ad-font-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ad-text-tertiary); text-align: right; }
+.dd-req { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--as-border-soft); background: var(--as-bg-subtle); flex-shrink: 0; }
+.dd-path { flex: 1; min-width: 0; font-family: var(--as-font-mono); font-size: var(--as-fs-secondary); color: var(--as-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.send-timer { flex-shrink: 0; min-width: 28px; font-family: var(--as-font-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--as-text-tertiary); text-align: right; }
 /* 发送 = 品牌时刻：渐变 + 品牌投影 + hover 上浮 1px */
-.send-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 18px; font-size: var(--ad-fs-secondary); font-weight: 500; color: var(--ad-on-primary); background: var(--ad-primary-grad); border: none; border-radius: var(--ad-radius); cursor: pointer; box-shadow: var(--ad-brand-shadow); transition: box-shadow var(--ad-duration), transform var(--ad-duration); }
-.send-btn:hover { box-shadow: var(--ad-brand-shadow-hover); transform: translateY(-1px); }
+.send-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 18px; font-size: var(--as-fs-secondary); font-weight: 500; color: var(--as-on-primary); background: var(--as-primary-grad); border: none; border-radius: var(--as-radius); cursor: pointer; box-shadow: var(--as-brand-shadow); transition: box-shadow var(--as-duration), transform var(--as-duration); }
+.send-btn:hover { box-shadow: var(--as-brand-shadow-hover); transform: translateY(-1px); }
 .send-btn:active { transform: translateY(0); }
 .send-btn:disabled { cursor: default; opacity: 0.85; box-shadow: none; transform: none; }
-.cancel-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; font-size: var(--ad-fs-secondary); font-weight: 500; color: var(--ad-danger-text, var(--ad-delete)); background: var(--ad-bg); border: 1px solid var(--ad-border); border-radius: var(--ad-radius); cursor: pointer; transition: background var(--ad-duration), border-color var(--ad-duration); }
-.cancel-btn:hover { background: var(--ad-danger-bg); border-color: color-mix(in srgb, var(--ad-danger) 35%, transparent); }
+.cancel-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; font-size: var(--as-fs-secondary); font-weight: 500; color: var(--as-danger-text, var(--as-delete)); background: var(--as-bg); border: 1px solid var(--as-border); border-radius: var(--as-radius); cursor: pointer; transition: background var(--as-duration), border-color var(--as-duration); }
+.cancel-btn:hover { background: var(--as-danger-bg); border-color: color-mix(in srgb, var(--as-danger) 35%, transparent); }
 .send-ico { font-size: 14px; }
 .send-ico.spin { animation: dd-spin 0.8s linear infinite; }
 @keyframes dd-spin { to { transform: rotate(360deg); } }
@@ -902,84 +963,117 @@ watch(
 .dd-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .dd-pane { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .dd-pane--req { flex-grow: 0; flex-shrink: 0; }
-.dd-pane--resp { flex: 1 1 0; background: var(--ad-bg-code); }
-.dd-tabs { display: flex; align-items: stretch; gap: 2px; flex-shrink: 0; padding: 0 12px; border-bottom: 1px solid var(--ad-border-soft); background: var(--ad-bg); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.dd-pane--resp { flex: 1 1 0; background: var(--as-bg-code); }
+.dd-tabs { display: flex; align-items: stretch; gap: 2px; flex-shrink: 0; padding: 0 12px; border-bottom: 1px solid var(--as-border-soft); background: var(--as-bg); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .dd-tabs::-webkit-scrollbar { display: none; }
-.dd-pane-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 20px 16px; background: var(--ad-bg); }
+.dd-pane-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 20px 16px; background: var(--as-bg); }
 /* Body 页签：编辑器吃满剩余高度，滚动只发生在编辑器内部 */
 .dd-pane-body.is-editor { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
 .dd-pane-body.is-editor .editor-toolbar { flex-shrink: 0; }
 
 /* 分隔条 */
-.dd-divider { position: relative; flex-shrink: 0; height: 7px; background: var(--ad-bg-main); border-top: 1px solid var(--ad-border-soft); border-bottom: 1px solid var(--ad-border-soft); cursor: row-resize; touch-action: none; }
-.dd-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 40px; height: 3px; transform: translate(-50%, -50%); border-radius: var(--ad-radius-pill); background: var(--ad-border-strong); transition: background var(--ad-duration), width var(--ad-duration); }
-.dd-divider:hover::after, .dd-divider:focus-visible::after, .is-dragging .dd-divider::after { width: 64px; background: var(--ad-primary); }
+.dd-divider { position: relative; flex-shrink: 0; height: 7px; background: var(--as-bg-main); border-top: 1px solid var(--as-border-soft); border-bottom: 1px solid var(--as-border-soft); cursor: row-resize; touch-action: none; }
+.dd-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 40px; height: 3px; transform: translate(-50%, -50%); border-radius: var(--as-radius-pill); background: var(--as-border-strong); transition: background var(--as-duration), width var(--as-duration); }
+.dd-divider:hover::after, .dd-divider:focus-visible::after, .is-dragging .dd-divider::after { width: 64px; background: var(--as-primary); }
 
 .dd-group { padding: 2px 0 12px; }
-.dd-group + .dd-group { padding-top: 12px; border-top: 1px dashed var(--ad-border-soft); }
-.dd-group-title { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: var(--ad-fs-secondary); font-weight: 600; color: var(--ad-text); }
-.dd-gen { margin-left: auto; }
-.dd-group-tip { font-size: 11px; font-weight: 400; color: var(--ad-text-tertiary); }
-.dd-tip { margin: 10px 0 0; font-size: var(--ad-fs-aux); line-height: 1.6; color: var(--ad-text-tertiary); }
-.dd-empty { display: flex; align-items: center; justify-content: center; height: 76px; margin-top: 8px; font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); border: 1px dashed var(--ad-border); border-radius: var(--ad-radius); }
-.ct-badge { flex-shrink: 0; font-weight: 500; padding: 2px 8px; }
+.dd-group + .dd-group { padding-top: 12px; border-top: 1px dashed var(--as-border-soft); }
+.dd-group-title { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: var(--as-fs-secondary); font-weight: 600; color: var(--as-text); }
+.dd-group-tip { font-size: 11px; font-weight: 400; color: var(--as-text-tertiary); }
+.dd-tip { margin: 10px 0 0; font-size: var(--as-fs-aux); line-height: 1.6; color: var(--as-text-tertiary); }
+.dd-empty { display: flex; align-items: center; justify-content: center; height: 76px; margin-top: 8px; font-size: var(--as-fs-aux); color: var(--as-text-tertiary); border: 1px dashed var(--as-border); border-radius: var(--as-radius); }
+.ct-badge { flex-shrink: 0; font-size: var(--as-fs-aux); font-family: var(--as-font-mono); font-weight: 500; color: var(--as-text-tertiary); background: var(--as-bg-subtle); border-radius: var(--as-radius-sm); padding: 2px 8px; }
 
 /* 鉴权 */
 .dd-auth-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .dd-auth-row:last-of-type { margin-bottom: 0; }
-.dd-auth-name { width: 120px; flex-shrink: 0; font-size: var(--ad-fs-aux); font-weight: 600; font-family: var(--ad-font-mono); color: var(--ad-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-auth-name { width: 120px; flex-shrink: 0; font-size: var(--as-fs-aux); font-weight: 600; font-family: var(--as-font-mono); color: var(--as-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.request-preview-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px; font: inherit; font-size: var(--as-fs-aux); font-weight: 500; color: var(--as-text-secondary); background: var(--as-bg); border: 1px solid var(--as-border); border-radius: var(--as-radius); cursor: pointer; transition: color var(--as-duration), border-color var(--as-duration); }
+.request-preview-btn:hover { color: var(--as-primary); border-color: color-mix(in srgb, var(--as-primary) 40%, transparent); }
+.request-preview-count { min-width: 16px; padding: 0 4px; font-family: var(--as-font-mono); font-size: 10px; line-height: 15px; text-align: center; color: var(--as-text-tertiary); background: var(--as-bg-inset); border-radius: var(--as-radius-pill); }
+.request-preview-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.request-preview-head strong { font-size: var(--as-fs-body); font-weight: 600; color: var(--as-text); }
+.request-preview-head p { margin: 4px 0 0; font-size: var(--as-fs-aux); color: var(--as-text-tertiary); }
+.request-preview-head .tool-btn { flex-shrink: 0; }
+.request-preview-table { overflow: hidden; border: 1px solid var(--as-border); border-radius: var(--as-radius); }
+.request-preview-labels, .request-preview-row { display: grid; grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1.6fr) 58px; gap: 8px; align-items: center; }
+.request-preview-labels { padding: 7px 10px; font-size: var(--as-fs-aux); color: var(--as-text-tertiary); background: var(--as-bg-subtle); }
+.request-preview-row { padding: 9px 10px; border-top: 1px solid var(--as-border-soft); }
+.request-preview-key, .request-preview-value { min-width: 0; font-family: var(--as-font-mono); font-size: var(--as-fs-aux); overflow-wrap: anywhere; }
+.request-preview-key { font-weight: 600; color: var(--as-text); }
+.request-preview-value { color: var(--as-text-secondary); }
+.request-preview-source { justify-self: end; padding: 1px 6px; font-size: 11px; color: var(--as-text-secondary); background: var(--as-bg-subtle); border-radius: var(--as-radius-sm); }
+.request-preview-source.is-auth { color: var(--as-primary); background: var(--as-primary-soft); }
+.request-preview-empty { padding: 20px; font-size: var(--as-fs-secondary); text-align: center; color: var(--as-text-tertiary); }
+.request-preview-overrides { margin-top: 12px; font-size: var(--as-fs-aux); color: var(--as-text-tertiary); }
+.request-preview-overrides > div { display: flex; gap: 7px; margin-top: 5px; }
+.request-preview-overrides code { font-family: var(--as-font-mono); color: var(--as-text-secondary); }
 
 /* 参数行 */
 .dd-row { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
 .dd-row:last-of-type { margin-bottom: 0; }
 .dd-check { flex-shrink: 0; height: auto; }
-.dd-required { flex-shrink: 0; width: 7px; color: var(--ad-danger-text, var(--ad-danger)); font-weight: 700; }
+.dd-required { flex-shrink: 0; width: 7px; color: var(--as-danger-text, var(--as-danger)); font-weight: 700; }
 .dd-fixed-key .dd-required { margin-left: 3px; }
 .dd-key { width: 180px; flex-shrink: 0; }
 .dd-val { flex: 1; min-width: 0; }
-.dd-del { flex-shrink: 0; width: 26px; height: 26px; color: var(--ad-text-tertiary); }
-.dd-del:hover { color: var(--ad-danger-text); background: var(--ad-danger-bg); }
+.dd-del { flex-shrink: 0; width: 26px; height: 26px; color: var(--as-text-tertiary); }
+.dd-del:hover { color: var(--as-danger-text); background: var(--as-danger-bg); }
 .dd-row.is-fixed { gap: 10px; }
-.dd-fixed-key { width: 180px; flex-shrink: 0; font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); font-weight: 600; color: var(--ad-put); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dd-cookie-val { flex: 1; font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); }
-.dd-add { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 4px 8px; font-size: var(--ad-fs-aux); font-weight: 500; color: var(--ad-text-tertiary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: color var(--ad-duration), background var(--ad-duration); }
-.dd-add:hover { color: var(--ad-primary); background: var(--ad-primary-soft); }
+.dd-fixed-key { width: 180px; flex-shrink: 0; font-family: var(--as-font-mono); font-size: var(--as-fs-aux); font-weight: 600; color: var(--as-put); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-cookie-val { flex: 1; font-family: var(--as-font-mono); font-size: var(--as-fs-aux); color: var(--as-text-tertiary); }
+.dd-add { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 4px 8px; font-size: var(--as-fs-aux); font-weight: 500; color: var(--as-text-tertiary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: color var(--as-duration), background var(--as-duration); }
+.dd-add:hover { color: var(--as-primary); background: var(--as-primary-soft); }
 
 /* 全局请求头 chips */
-.dd-global { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; padding: 8px 10px; background: var(--ad-primary-soft); border: 1px dashed color-mix(in srgb, var(--ad-primary) 30%, transparent); border-radius: var(--ad-radius); }
-.dd-global-label { font-size: 11px; font-weight: 600; color: var(--ad-primary); }
-.gh-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 2px 10px; background: var(--ad-bg); border: 1px solid color-mix(in srgb, var(--ad-primary) 22%, transparent); border-radius: var(--ad-radius-pill); cursor: pointer; transition: background var(--ad-duration); }
-.gh-chip:hover { background: var(--ad-hover); }
-.gh-key { font-family: var(--ad-font-mono); font-size: 11px; font-weight: 600; color: var(--ad-primary); }
-.gh-val { font-family: var(--ad-font-mono); font-size: 11px; color: var(--ad-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.link-btn { margin-left: auto; gap: 4px; font-size: 11px; vertical-align: middle; }
-.link-btn:hover { background: var(--ad-primary-soft-2); }
+.dd-global { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; padding: 8px 10px; background: var(--as-primary-soft); border: 1px dashed color-mix(in srgb, var(--as-primary) 30%, transparent); border-radius: var(--as-radius); }
+.dd-global-label { font-size: 11px; font-weight: 600; color: var(--as-primary); }
+.gh-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 2px 10px; background: var(--as-bg); border: 1px solid color-mix(in srgb, var(--as-primary) 22%, transparent); border-radius: var(--as-radius-pill); cursor: pointer; transition: background var(--as-duration); }
+.gh-chip:hover { background: var(--as-hover); }
+.gh-key { font-family: var(--as-font-mono); font-size: 11px; font-weight: 600; color: var(--as-primary); }
+.gh-val { font-family: var(--as-font-mono); font-size: 11px; color: var(--as-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-auth-preview { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; padding: 10px; background: var(--as-success-bg); border: 1px solid color-mix(in srgb, var(--as-success) 24%, transparent); border-radius: var(--as-radius); }
+.dd-auth-preview-title { font-size: var(--as-fs-aux); font-weight: 600; color: var(--as-success-text); }
+.dd-auth-preview code { font-family: var(--as-font-mono); font-size: var(--as-fs-aux); color: var(--as-text-secondary); overflow-wrap: anywhere; }
+.link-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--as-primary); background: transparent; border: none; cursor: pointer; padding: 2px 6px; border-radius: var(--as-radius-sm); vertical-align: middle; }
+.link-btn:hover { background: var(--as-primary-soft-2); }
 
-.dd-resp-head { display: flex; align-items: center; gap: 10px; flex-shrink: 0; height: 41px; padding: 0 12px 0 20px; background: var(--ad-bg); border-bottom: 1px solid var(--ad-border-soft); }
+/* 编辑器工具条 */
+.editor-toolbar { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.tool-btn { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; font-size: var(--as-fs-aux); font-weight: 500; color: var(--as-text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: color var(--as-duration), background var(--as-duration); }
+.tool-btn:hover { color: var(--as-primary); background: var(--as-hover); }
+.tool-btn.active { color: var(--as-primary); background: var(--as-primary-soft); }
+
+/* ===== 响应区 ===== */
+.dd-resp-head { display: flex; align-items: center; gap: 10px; flex-shrink: 0; height: 41px; padding: 0 12px 0 20px; background: var(--as-bg); border-bottom: 1px solid var(--as-border-soft); }
 
 .dd-resp-tabs { flex: 1; min-width: 0; padding: 0; border-bottom: none; background: transparent; }
 .dd-copy { flex-shrink: 0; }
-.live-status { flex-shrink: 0; font-family: var(--ad-font-mono); font-size: var(--ad-fs-aux); font-weight: 600; font-variant-numeric: tabular-nums; padding: 2px 10px; border-radius: var(--ad-radius-pill); }
-.live-status.status-success { color: var(--ad-success-text); background: var(--ad-success-bg); }
-.live-status.status-warning { color: var(--ad-warning-text); background: var(--ad-warning-bg); }
-.live-status.status-danger { color: var(--ad-danger-text); background: var(--ad-danger-bg); }
-.live-status.status-info { color: var(--ad-info-text); background: var(--ad-info-bg); }
-.live-meta { flex-shrink: 0; font-family: var(--ad-font-mono); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ad-text-tertiary); }
+.live-status { flex-shrink: 0; font-family: var(--as-font-mono); font-size: var(--as-fs-aux); font-weight: 600; font-variant-numeric: tabular-nums; padding: 2px 10px; border-radius: var(--as-radius-pill); }
+.live-status.status-success { color: var(--as-success-text); background: var(--as-success-bg); }
+.live-status.status-warning { color: var(--as-warning-text); background: var(--as-warning-bg); }
+.live-status.status-danger { color: var(--as-danger-text); background: var(--as-danger-bg); }
+.live-status.status-info { color: var(--as-info-text); background: var(--as-info-bg); }
+.live-meta { flex-shrink: 0; font-family: var(--as-font-mono); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--as-text-tertiary); }
 
 .dd-resp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .dd-resp-scroll { flex: 1; min-height: 0; overflow: auto; }
 /* 响应体：占满响应区高度，由外层统一滚动，不再嵌套限高 */
-.resp-pre { padding: 12px 20px 16px; }
-.dd-resp-empty { flex: 1; min-height: 72px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px; font-size: var(--ad-fs-aux); color: var(--ad-text-tertiary); }
+.resp-pre { margin: 0; padding: 12px 20px 16px; font-family: var(--as-font-mono); font-size: var(--as-fs-aux); line-height: 1.7; color: var(--as-text); white-space: pre-wrap; word-break: break-word; }
+.dd-resp-empty { flex: 1; min-height: 72px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px; font-size: var(--as-fs-aux); color: var(--as-text-tertiary); }
 
 @media (max-width: 900px) {
   .debug-drawer { width: 100vw; border-left: none; }
-  .dd-scrim { display: block; position: fixed; inset: 0; z-index: 65; background: var(--ad-scrim); }
+  .dd-scrim { display: block; position: fixed; inset: 0; z-index: 65; background: var(--as-scrim); }
   .dd-head { padding: 12px 16px; }
   .dd-head-hint { display: none; }
   .dd-req { padding: 10px 16px; }
   .dd-pane-body { padding: 12px 16px 16px; }
   .dd-key, .dd-fixed-key { width: 128px; }
   .dd-auth-name { width: 96px; }
+  .request-preview-btn { width: 32px; padding: 0; justify-content: center; }
+  .request-preview-btn > span { display: none; }
+  :global(.request-preview-popper) { max-width: calc(100vw - 24px); }
 }
 </style>

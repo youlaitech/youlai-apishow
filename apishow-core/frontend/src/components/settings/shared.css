@@ -1,0 +1,43 @@
+/* 设置弹窗共享样式：scoped 父组件不能覆盖子组件内部，因此这些类由设置页签共同引用。 */
+.gs-pane { min-height: 160px; }
+.gs-tip { margin: 0; font-size: var(--as-fs-aux); line-height: 1.7; color: var(--as-text-tertiary); }
+.gs-empty { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 36px 0; font-size: var(--as-fs-secondary); color: var(--as-text-tertiary); }
+.gs-empty.small { padding: 20px 0; }
+.gs-link { display: inline-flex; align-items: center; gap: 4px; font-size: var(--as-fs-aux); font-weight: 500; color: var(--as-text-secondary); background: transparent; border: none; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+.gs-link:hover { background: var(--as-hover); }
+.gs-link.danger { color: var(--as-danger-text); }
+.gs-link.danger:hover { background: var(--as-danger-bg); }
+.gs-add-btn { display: inline-flex; align-items: center; gap: 3px; height: 32px; padding: 0 10px; font-size: var(--as-fs-aux); font-weight: 600; color: var(--as-primary); background: var(--as-primary-soft); border: none; border-radius: var(--as-radius); cursor: pointer; transition: background var(--as-duration); }
+.gs-add-btn.sm { height: 24px; padding: 0 8px; font-size: 11px; gap: 2px; }
+.gs-add-btn:hover { background: var(--as-primary-soft-2); }
+.gs-add-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* 请求头表格 */
+.hdr-table { display: flex; flex-direction: column; gap: 6px; }
+.hdr-row { display: flex; align-items: center; gap: 8px; }
+.hdr-head { font-size: var(--as-fs-aux); font-weight: 600; color: var(--as-text-tertiary); padding: 0 2px 2px; }
+.hdr-col-on { width: 40px; flex-shrink: 0; display: flex; justify-content: center; }
+.hdr-col-key { width: 200px; flex-shrink: 0; }
+.hdr-col-val { flex: 1; min-width: 0; }
+.hdr-col-act { width: 64px; flex-shrink: 0; display: flex; justify-content: flex-end; }
+.hdr-add { margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--as-border-soft); }
+.gs-pane-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+/* 基础设置 */
+.base-grid { display: flex; flex-direction: column; gap: 20px; }
+.base-field { padding: 0; }
+.base-field:last-child { padding-bottom: 0; }
+.base-label { display: block; font-size: var(--as-fs-secondary); font-weight: 600; color: var(--as-text); margin-bottom: 5px; }
+.base-hint { margin: 0 0 10px; font-size: var(--as-fs-aux); line-height: 1.6; color: var(--as-text-tertiary); }
+.theme-seg { display: inline-flex; gap: 3px; padding: 3px; background: var(--as-bg-subtle); border-radius: var(--as-radius); }
+.theme-seg button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 18px; font-size: var(--as-fs-secondary); font-weight: 500; color: var(--as-text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: background var(--as-duration), color var(--as-duration); }
+.theme-seg button.active { color: var(--as-primary); background: var(--as-bg); box-shadow: var(--as-shadow-sm); font-weight: 600; }
+
+@media (max-width: 640px) {
+  .hdr-row { flex-wrap: wrap; }
+  .hdr-col-key, .hdr-col-val { width: calc(100% - 48px); flex-shrink: 0; }
+  .hdr-col-val { margin-left: 48px; }
+  .hdr-col-act { margin-left: auto; }
+  .hdr-head { display: none; }
+  .hdr-add .hdr-col-val { margin-left: 0; }
+}

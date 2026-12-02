@@ -193,7 +193,7 @@ export function defaultTokenFetchConfig(scheme?: SecurityScheme, doc?: OpenAPIDo
 }
 
 // 账号密码、客户端密钥等参数只留在内存，不写入浏览器存储
-const SECRET_PARAM_KEY = /pass(word)?|pwd|secret|token|credential|api[-_]?key|access[-_]?key|authorization|cookie|session/i;
+const SECRET_PARAM_KEY = /pass(word)?|pwd|secret|token|credential|api[-_]?key|access[-_]?key|authorization|cookie|session|captcha/i;
 
 function clearSecretValues(cfg: TokenFetchConfig): boolean {
   let changed = false;
