@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 /**
- * OpenAPI 3 文档。
+ * OpenAPI 3 文档（3.0/3.1/3.2 均可渲染，Swagger 2 不支持）。
  */
 export interface OpenApiDocument {
   openapi?: string;
@@ -12,24 +12,30 @@ export interface OpenApiDocument {
   [key: string]: unknown;
 }
 
-/**
- * 文档界面挂载选项。
- */
-export interface ApishowOptions {
-  route?: string;
-  docUrl?: string;
-  document?: OpenApiDocument | (() => OpenApiDocument | Promise<OpenApiDocument>);
-  title?: string;
-  theme?: "light" | "dark";
+/** 多分组（网关模式）中的一组文档。 */
+export interface ApishowDocEntry {
+  /** 分组名，显示在界面顶部服务切换器中。 */
+  name: string;
+  /** 该组文档地址：绝对 URL，或配置了 upstream 时以 "/" 开头的相对路径；由服务端代理，避免浏览器跨域。 */
+  url: string;
 }
 
 /**
- * 注入页面的运行时配置。
+ * 中间件选项。端点布局与 SpringDoc 对齐（界面 /apishow、文档 /v3/api-docs），建议把中间件挂在根路径。
  */
-export interface ApishowRuntimeConfig {
-  docUrl: string;
-  title: string;
-  theme: "light" | "dark";
+export interface ApishowOptions {
+  /** 界面挂载路径，默认 "/apishow"。 */
+  route?: string;
+  /** 文档端点路径，默认 "/v3/api-docs"。 */
+  docsPath?: string;
+  /** 内置文档：对象或返回文档的函数（单体模式），优先于 docUrl。 */
+  document?: OpenApiDocument | (() => OpenApiDocument | Promise<OpenApiDocument>);
+  /** 远程文档地址：服务端拉取后在本服务同源提供（单体模式）。 */
+  docUrl?: string;
+  /** 多分组模式：配置后提供 swagger-config，界面出现服务切换器。 */
+  docs?: ApishowDocEntry[];
+  /** 在线调试请求转发目标，例如 "http://127.0.0.1:8080"；未配置时未知路径交给 next()。 */
+  upstream?: string;
 }
 
 export type NextFunction = (error?: unknown) => void;

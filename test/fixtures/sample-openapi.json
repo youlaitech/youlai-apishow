@@ -1,0 +1,31 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ApiShow 冒烟测试文档",
+    "version": "0.1.0",
+    "description": "用于 CLI 本地冒烟测试的最小 OpenAPI 3.1 文档。"
+  },
+  "paths": {
+    "/api/v1/ping": {
+      "get": {
+        "tags": ["系统"],
+        "summary": "存活探测",
+        "responses": {
+          "200": {
+            "description": " pong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pong": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

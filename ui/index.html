@@ -1,41 +1,33 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>API 文档</title>
-    <link rel="stylesheet" href="style.css" />
-    <!-- APISHOW_CONFIG -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/x-icon" href="/apishow/favicon.ico" />
+    <title>API 接口文档</title>
+    <script>
+      // 自愈：新构建后浏览器缓存的旧 index.html 会引用已被清空的 hash 资源，或缓存读取失败；
+      // 捕获脚本/样式加载错误后带时间戳重载一次绕过缓存，10 秒窗口防循环
+      (function () {
+        var KEY = "apishow-asset-reload";
+        window.addEventListener(
+          "error",
+          function (e) {
+            var tag = e.target && e.target.tagName;
+            if (tag !== "SCRIPT" && tag !== "LINK") return;
+            var last = Number(sessionStorage.getItem(KEY) || 0);
+            if (Date.now() - last < 10000) return;
+            sessionStorage.setItem(KEY, String(Date.now()));
+            location.replace(location.pathname + "?_v=" + Date.now() + location.hash);
+          },
+          true
+        );
+      })();
+    </script>
+    <script type="module" crossorigin src="/apishow/assets/app.BL9O2iTc.js"></script>
+    <link rel="stylesheet" crossorigin href="/apishow/assets/index.CRx9RPHN.css">
   </head>
   <body>
-    <div class="app-shell">
-      <header class="topbar">
-        <div class="brand">
-          <span class="brand-mark">A</span>
-          <span id="brand-title">API 文档</span>
-        </div>
-        <div class="topbar-actions">
-          <input id="search" class="search" type="search" placeholder="搜索接口、路径或标签" autocomplete="off" />
-          <button id="theme-toggle" class="button" type="button">切换主题</button>
-          <span id="version" class="version"></span>
-        </div>
-      </header>
-      <div class="body">
-        <aside class="sidebar">
-          <div class="sidebar-header">
-            <span>接口列表</span>
-            <span class="sidebar-tools">
-              <button id="expand-all" class="link-button" type="button">展开</button>
-              <button id="collapse-all" class="link-button" type="button">收起</button>
-            </span>
-          </div>
-          <div id="groups" class="groups"></div>
-        </aside>
-        <main id="main" class="main">
-          <div class="empty">加载中...</div>
-        </main>
-      </div>
-    </div>
-    <script src="app.js"></script>
+    <div id="app"></div>
   </body>
 </html>

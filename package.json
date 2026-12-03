@@ -1,12 +1,20 @@
 {
-  "name": "@youlai/apishow",
+  "name": "@apishow/apishow",
   "version": "0.1.0",
   "description": "OpenAPI 3 接口文档 UI，可挂载到 Express、Nest、Fastify 等 Node 服务",
   "keywords": ["openapi", "swagger", "api-docs", "express", "nest"],
-  "license": "MIT",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://atomgit.com/youlai/youlai-apishow-node.git"
+  },
+  "homepage": "https://github.com/youlaitech/youlai-apishow",
   "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "apishow": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -18,7 +26,9 @@
   "files": [
     "dist",
     "esm",
-    "ui"
+    "ui",
+    "NOTICE",
+    "THIRD-PARTY-NOTICES"
   ],
   "engines": {
     "node": ">=18"
@@ -26,8 +36,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "sync-ui": "node scripts/sync-ui.mjs",
     "test": "node --test test/*.test.js",
-    "prepublishOnly": "npm run build && npm test"
+    "prepublishOnly": "node scripts/check-ui.mjs && npm run build && npm test"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

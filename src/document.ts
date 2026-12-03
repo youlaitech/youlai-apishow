@@ -11,7 +11,18 @@ export class InvalidDocumentError extends Error {
 }
 
 /**
- * 解析文档配置，并校验 OpenAPI 版本。
+ * 校验是否为 OpenAPI 3.x 文档（Swagger 2 与缺失 openapi 字段均不通过）。
+ */
+export function isOpenApi3(value: unknown): value is OpenApiDocument {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const version = (value as OpenApiDocument).openapi;
+  return typeof version === "string" && /^3\.\d+(?:\.\d+)?(?:[-+].*)?$/.test(version);
+}
+
+/**
+ * 解析并校验 document 选项（对象或异步工厂）。
  */
 export async function resolveDocument(
   options: ApishowOptions
@@ -25,12 +36,4 @@ export async function resolveDocument(
     throw new InvalidDocumentError("文档必须是 OpenAPI 3.x 对象");
   }
   return document;
-}
-
-function isOpenApi3(value: unknown): value is OpenApiDocument {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const version = (value as OpenApiDocument).openapi;
-  return typeof version === "string" && /^3\.\d+(?:\.\d+)?(?:[-+].*)?$/.test(version);
 }

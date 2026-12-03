@@ -1,53 +1,63 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { InvalidDocumentError, resolveDocument } from "./document.js";
-import type {
-  ApishowMiddleware,
-  ApishowOptions,
-  ApishowRuntimeConfig,
-  NextFunction,
-} from "./types.js";
-import { readUiFile, renderIndex } from "./ui.js";
+import { proxyToUpstream } from "./proxy.js";
+import { serveUiStatic } from "./static.js";
+import type { ApishowMiddleware, ApishowOptions, NextFunction } from "./types.js";
 
-const TEXT_TYPE = "text/plain; charset=utf-8";
-const HTML_TYPE = "text/html; charset=utf-8";
 const JSON_TYPE = "application/json; charset=utf-8";
+const TEXT_TYPE = "text/plain; charset=utf-8";
 
-const STATIC_FILES: Record<string, { file: string; type: string }> = {
-  "/app.js": { file: "app.js", type: "text/javascript; charset=utf-8" },
-  "/style.css": { file: "style.css", type: "text/css; charset=utf-8" },
-};
-
-function notFound(res: ServerResponse): void {
-  respond(res, 404, TEXT_TYPE, "Not Found");
+interface Context {
+  route: string;
+  docsPath: string;
+  upstream?: string;
+  options: ApishowOptions;
 }
 
 /**
- * 创建可交给 Node HTTP 服务的请求处理器。
+ * 归一化路径：去首尾斜杠；空值归一为根路径 "/"。
  */
-export function createApishowHandler(
-  options: ApishowOptions = {}
-): (req: IncomingMessage, res: ServerResponse) => void {
-  const middleware = createMiddleware(options);
-  return (req, res) => middleware(req, res, () => notFound(res));
+export function normalizeRoute(route: string | undefined, fallback: string): string {
+  const trimmed = (route ?? fallback).replace(/^\/+|\/+$/g, "");
+  return trimmed ? `/${trimmed}` : "/";
 }
 
 /**
- * 创建 Connect 风格中间件。
+ * 创建 Connect 风格中间件。建议挂载在根路径：app.use(apishow({...}))。
+ * 端点布局与 SpringDoc 一致：界面 /apishow、文档 /v3/api-docs（可用 route/docsPath 调整）。
  */
 export function apishow(options: ApishowOptions = {}): ApishowMiddleware {
-  return createMiddleware(options);
-}
-
-function createMiddleware(options: ApishowOptions): ApishowMiddleware {
-  const route = normalizeRoute(options.route);
+  const ctx: Context = {
+    route: normalizeRoute(options.route, "/apishow"),
+    docsPath: normalizeRoute(options.docsPath, "/v3/api-docs"),
+    upstream: options.upstream?.trim() || undefined,
+    options,
+  };
   return (req, res, next) => {
-    void handle(req, res, next, route, options).catch((error: unknown) => {
+    void handle(req, res, next, ctx).catch((error: unknown) => {
       if (res.headersSent) {
         return;
       }
       const message = error instanceof Error ? error.message : "文档服务异常";
       const status = error instanceof InvalidDocumentError ? 400 : 500;
-      respond(res, status, JSON_TYPE, JSON.stringify({ error: message }));
+      respondJson(res, status, { error: message });
+    });
+  };
+}
+
+/**
+ * 创建可直接交给 http.createServer 的处理器（未匹配路径返回 404）。
+ */
+export function createApishowHandler(
+  options: ApishowOptions = {}
+): (req: IncomingMessage, res: ServerResponse) => void {
+  const middleware = apishow(options);
+  return (req, res) => {
+    middleware(req, res, () => {
+      if (!res.headersSent) {
+        res.writeHead(404, { "Content-Type": TEXT_TYPE });
+        res.end("Not Found");
+      }
     });
   };
 }
@@ -56,109 +66,178 @@ async function handle(
   req: IncomingMessage,
   res: ServerResponse,
   next: NextFunction | undefined,
-  route: string,
-  options: ApishowOptions
+  ctx: Context
 ): Promise<void> {
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    respond(res, 405, TEXT_TYPE, "Method Not Allowed");
+  const method = req.method ?? "GET";
+  const path = effectivePath(req);
+  // 根路径挂载时前缀为空串，避免拼出 "//" 这类非法路径
+  const uiPrefix = ctx.route === "/" ? "" : ctx.route;
+
+  // 非只读请求：界面与文档端点只支持 GET/HEAD，其余一律交给代理或宿主
+  if (method !== "GET" && method !== "HEAD") {
+    if (path === uiPrefix || path.startsWith(`${uiPrefix}/`)) {
+      respondText(res, 405, "Method Not Allowed");
+    } else {
+      await proxyToUpstream(req, res, ctx.upstream, next);
+    }
     return;
   }
 
-  const pathname = resolvePathname(req, route);
-  if (pathname === undefined) {
-    next?.();
+  if (path === ctx.docsPath) {
+    await serveDoc(res, ctx);
+    return;
+  }
+  if (path === `${ctx.docsPath}/swagger-config`) {
+    serveSwaggerConfig(res, ctx);
+    return;
+  }
+  if (path.startsWith(`${ctx.docsPath}/`)) {
+    await serveGroupDoc(res, path.slice(ctx.docsPath.length + 1), ctx);
     return;
   }
 
-  if (pathname === "/" || pathname === "/index.html") {
-    respond(res, 200, HTML_TYPE, renderIndex(createRuntimeConfig(route, options)));
+  if (ctx.route !== "/" && (path === "/doc.html" || path === "/doc.html/")) {
+    redirect(res, `${ctx.route}/`);
+    return;
+  }
+  if (ctx.route !== "/" && path === ctx.route) {
+    redirect(res, `${ctx.route}/`);
+    return;
+  }
+  if (path === `${uiPrefix}/` || path === `${uiPrefix}/index.html`) {
+    if (!serveUiStatic("/", res)) {
+      respondText(res, 500, "Apishow 界面资源缺失：请在包目录执行 npm run sync-ui 生成 ui/");
+    }
+    return;
+  }
+  if (path.startsWith(`${uiPrefix}/`) && serveUiStatic(path.slice(uiPrefix.length), res)) {
     return;
   }
 
-  if (pathname === "/openapi.json") {
-    const document = await resolveDocument(options);
-    if (!document) {
-      respond(
-        res,
-        404,
-        JSON_TYPE,
-        JSON.stringify({ error: "未配置 document，请改用 docUrl 指向已有文档端点" })
-      );
+  await proxyToUpstream(req, res, ctx.upstream, next);
+}
+
+/**
+ * 单体模式文档端点：document 内置校验后直出；docUrl 服务端拉取后同源提供。
+ */
+async function serveDoc(res: ServerResponse, ctx: Context): Promise<void> {
+  const inline = await resolveDocument(ctx.options);
+  if (inline) {
+    respondJson(res, 200, inline);
+    return;
+  }
+  if (ctx.options.docUrl) {
+    await serveFetchedDoc(res, ctx.options.docUrl, ctx.upstream);
+    return;
+  }
+  if (ctx.options.docs?.length && ctx.options.docs[0]?.url) {
+    await serveFetchedDoc(res, ctx.options.docs[0].url, ctx.upstream);
+    return;
+  }
+  respondJson(res, 404, {
+    error: "未配置 document/docUrl/docs，无法提供 OpenAPI 文档",
+  });
+}
+
+/**
+ * 网关模式：swagger-config 指向本服务的分组端点，浏览器全部同源请求。
+ * 未配置 docs 时返回 404，前端自动降级为单体模式。
+ */
+function serveSwaggerConfig(res: ServerResponse, ctx: Context): void {
+  const docs = ctx.options.docs;
+  if (!docs?.length) {
+    respondJson(res, 404, { error: "未配置 docs，单体模式无需 swagger-config" });
+    return;
+  }
+  respondJson(res, 200, {
+    urls: docs.map((doc) => ({
+      name: doc.name,
+      url: `${ctx.docsPath}/${encodeURIComponent(doc.name)}`,
+    })),
+  });
+}
+
+async function serveGroupDoc(
+  res: ServerResponse,
+  name: string,
+  ctx: Context
+): Promise<void> {
+  // effectivePath 已对整条路径做过一次解码，此处不能重复解码（分组名含 % 会被破坏）
+  const entry = ctx.options.docs?.find((doc) => doc.name === name);
+  if (!entry) {
+    respondJson(res, 404, { error: `未知的文档分组：${name}` });
+    return;
+  }
+  await serveFetchedDoc(res, entry.url, ctx.upstream);
+}
+
+/**
+ * 服务端拉取远程文档并同源返回；相对地址需要配置 upstream。
+ */
+async function serveFetchedDoc(
+  res: ServerResponse,
+  url: string,
+  upstream?: string
+): Promise<void> {
+  let target = url;
+  if (!/^https?:\/\//i.test(url)) {
+    if (!upstream) {
+      respondJson(res, 400, { error: "相对文档地址需要配置 upstream：" + url });
       return;
     }
-    respond(res, 200, JSON_TYPE, JSON.stringify(document));
-    return;
+    target = upstream.replace(/\/+$/, "") + url;
   }
-
-  const staticFile = STATIC_FILES[pathname];
-  if (staticFile) {
-    respond(res, 200, staticFile.type, readUiFile(staticFile.file));
-    return;
-  }
-
-  if (next) {
-    next();
-  } else {
-    notFound(res);
-  }
-}
-
-function resolvePathname(req: IncomingMessage, route: string): string | undefined {
-  const raw = (req.url ?? "/").split("?")[0];
-  if (raw === route) {
-    return "/";
-  }
-  if (raw.startsWith(`${route}/`)) {
-    return safeDecode(raw.slice(route.length));
-  }
-
-  const originalUrl = (req as IncomingMessage & { originalUrl?: string }).originalUrl;
-  if (originalUrl?.startsWith(`${route}/`)) {
-    return safeDecode(originalUrl.slice(route.length).split("?")[0]);
-  }
-  if (route === "/") {
-    return safeDecode(raw);
-  }
-  return undefined;
-}
-
-function safeDecode(value: string): string {
   try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
+    const response = await fetch(target, { headers: { accept: "application/json" } });
+    if (!response.ok) {
+      respondJson(res, 502, { error: `拉取文档失败：${response.status} ${target}` });
+      return;
+    }
+    const body = await response.text();
+    if (res.headersSent) {
+      return;
+    }
+    res.writeHead(200, { "Content-Type": JSON_TYPE, "Cache-Control": "no-cache" });
+    res.end(body);
+  } catch (error: unknown) {
+    if (res.headersSent) {
+      return;
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    respondJson(res, 502, { error: `拉取文档失败：${message}` });
   }
 }
 
-function normalizeRoute(route: string | undefined): string {
-  const trimmed = (route ?? "apishow").replace(/^\/+|\/+$/g, "");
-  return trimmed ? `/${trimmed}` : "/";
+/**
+ * 解析请求路径：Express 挂载时优先 originalUrl（req.url 已被剥去挂载前缀）。
+ */
+function effectivePath(req: IncomingMessage): string {
+  const originalUrl = (req as IncomingMessage & { originalUrl?: string }).originalUrl;
+  const raw = (originalUrl ?? req.url ?? "/").split("?")[0];
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
 
-function createRuntimeConfig(
-  route: string,
-  options: ApishowOptions
-): ApishowRuntimeConfig {
-  const prefix = route === "/" ? "" : route;
-  return {
-    docUrl: options.document ? `${prefix}/openapi.json` : (options.docUrl ?? "/v3/api-docs"),
-    title: options.title ?? "API 文档",
-    theme: options.theme ?? "dark",
-  };
+function redirect(res: ServerResponse, location: string): void {
+  res.writeHead(302, { Location: location });
+  res.end();
 }
 
-function respond(
-  res: ServerResponse,
-  status: number,
-  contentType: string,
-  body: string
-): void {
+function respondJson(res: ServerResponse, status: number, body: unknown): void {
   if (res.headersSent) {
     return;
   }
-  res.writeHead(status, {
-    "Content-Type": contentType,
-    "Cache-Control": "no-cache",
-  });
+  res.writeHead(status, { "Content-Type": JSON_TYPE, "Cache-Control": "no-cache" });
+  res.end(res.req?.method === "HEAD" ? undefined : JSON.stringify(body));
+}
+
+function respondText(res: ServerResponse, status: number, body: string): void {
+  if (res.headersSent) {
+    return;
+  }
+  res.writeHead(status, { "Content-Type": TEXT_TYPE });
   res.end(res.req?.method === "HEAD" ? undefined : body);
 }
