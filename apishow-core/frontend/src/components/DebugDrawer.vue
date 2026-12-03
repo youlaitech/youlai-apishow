@@ -14,7 +14,7 @@ import { ElMessage } from "element-plus";
 import type { OpenAPIDocument, Operation } from "../types/openapi";
 import { generateExampleJson, generateRealisticExample } from "../api/openapi";
 import { generateRealisticValue } from "../utils/mock-values";
-import { highlightJson } from "../utils/json-highlight";
+import { highlightJson, markSearchHits, escapeHtml } from "../utils/json-highlight";
 import { copyWithFeedback as copyText } from "../utils/copy";
 import { getSchemaCommentMap } from "../utils/schema-comments";
 import { trapTabKey } from "../utils/focus-trap";
@@ -368,7 +368,14 @@ async function sendRequest() {
 
 const statusText = computed(() => statusTextOf(responseStatus.value));
 const statusType = computed(() => statusTypeOf(responseStatus.value));
-const highlightedBody = computed(() => highlightJson(responseBody.value));
+
+/** 响应区搜索：仅影响展示高亮，复制内容始终为原始文本 */
+const responseSearch = ref("");
+const respScrollRef = ref<HTMLElement | null>(null);
+const hitIndex = ref(0);
+
+const highlightedBody = computed(() => markSearchHits(highlightJson(responseBody.value), responseSearch.value));
+const highlightedHeaders = computed(() => markSearchHits(escapeHtml(responseHeaders.value), responseSearch.value));
 const responseSize = computed(() => formatBytes(responseBody.value));
 
 function formatRequestBody() {
@@ -426,6 +433,42 @@ const copyTarget = computed(() => {
   return "";
 });
 const copyTip = computed(() => (responseTab.value === "body" ? "响应体已复制" : "响应头已复制"));
+
+/** 当前页签可见文本中的命中总数（与 markSearchHits 同口径：大小写不敏感、字面匹配） */
+const hitCount = computed(() => {
+  const needle = responseSearch.value.trim().toLowerCase();
+  if (!needle) return 0;
+  const text = (responseTab.value === "headers" ? responseHeaders.value : responseBody.value).toLowerCase();
+  let count = 0;
+  let pos = text.indexOf(needle);
+  while (pos !== -1) {
+    count += 1;
+    pos = text.indexOf(needle, pos + needle.length);
+  }
+  return count;
+});
+
+function gotoHit(delta: number) {
+  if (!hitCount.value) return;
+  hitIndex.value = ((hitIndex.value + delta) % hitCount.value + hitCount.value) % hitCount.value;
+  nextTick(() => {
+    const marks = respScrollRef.value?.querySelectorAll("mark.json-hit");
+    const target = marks?.[hitIndex.value];
+    if (target) {
+      marks.forEach((m) => m.classList.remove("is-current"));
+      target.classList.add("is-current");
+      target.scrollIntoView({ block: "center" });
+    }
+  });
+}
+
+// 搜索词或页签变化后回到首个命中，清除旧的当前命中标记
+watch([responseSearch, responseTab], () => {
+  hitIndex.value = 0;
+  nextTick(() => {
+    respScrollRef.value?.querySelectorAll("mark.json-hit.is-current").forEach((m) => m.classList.remove("is-current"));
+  });
+});
 
 const SPLIT_KEY = "apishow-debug-split";
 const SPLIT_DEFAULT = 50;
@@ -874,6 +917,26 @@ watch(
               </button>
             </div>
 
+            <div v-if="responseTab !== 'request' && responseStatus !== null" class="dd-resp-search">
+              <el-icon class="dd-resp-search-icon"><Search /></el-icon>
+              <input
+                v-model="responseSearch"
+                type="text"
+                class="dd-resp-search-input"
+                placeholder="搜索响应内容"
+                aria-label="搜索响应内容"
+                @keydown.enter.prevent="gotoHit($event.shiftKey ? -1 : 1)"
+                @keydown.esc.prevent="responseSearch = ''"
+              />
+              <template v-if="responseSearch.trim()">
+                <span class="dd-resp-search-count" :class="{ 'is-empty': !hitCount }">
+                  {{ hitCount ? `${hitIndex + 1}/${hitCount}` : "无匹配" }}
+                </span>
+                <button type="button" class="as-icon-btn dd-resp-search-nav" :disabled="!hitCount" title="上一个匹配（Shift+Enter）" aria-label="上一个匹配" @click="gotoHit(-1)">↑</button>
+                <button type="button" class="as-icon-btn dd-resp-search-nav" :disabled="!hitCount" title="下一个匹配（Enter）" aria-label="下一个匹配" @click="gotoHit(1)">↓</button>
+              </template>
+            </div>
+
             <button
               v-if="copyTarget"
               type="button"
@@ -900,7 +963,7 @@ watch(
                 <span>发送请求后，在此查看实际发出的地址、请求头与 Body</span>
               </div>
             </template>
-            <div v-else class="dd-resp-scroll">
+            <div v-else class="dd-resp-scroll" ref="respScrollRef">
               <div v-if="sending && responseStatus === null" class="dd-resp-empty">
                 <el-icon class="is-spin"><Loading /></el-icon>
                 <span>请求发送中… {{ elapsedSeconds }}s</span>
@@ -914,7 +977,7 @@ watch(
                 </div>
               </template>
               <template v-else>
-                <pre v-if="responseHeaders" class="resp-pre">{{ responseHeaders }}</pre>
+                <pre v-if="responseHeaders" class="resp-pre json-highlight" v-html="highlightedHeaders"></pre>
                 <div v-else-if="responseStatus !== null" class="dd-resp-empty"><span>（无响应头）</span></div>
                 <div v-else class="dd-resp-empty">
                   <el-icon><Document /></el-icon>
@@ -1050,6 +1113,17 @@ watch(
 
 .dd-resp-tabs { flex: 1; min-width: 0; padding: 0; border-bottom: none; background: transparent; }
 .dd-copy { flex-shrink: 0; }
+
+/* 响应区搜索 */
+.dd-resp-search { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; height: 28px; padding: 0 6px 0 8px; border: 1px solid var(--as-border-soft); border-radius: 6px; background: var(--as-bg-soft); transition: border-color var(--as-duration); }
+.dd-resp-search:focus-within { border-color: var(--as-primary); }
+.dd-resp-search-icon { font-size: 13px; color: var(--as-text-tertiary); flex-shrink: 0; }
+.dd-resp-search-input { width: 130px; height: 100%; border: none; outline: none; background: transparent; font-size: var(--as-fs-aux); color: var(--as-text); }
+.dd-resp-search-input::placeholder { color: var(--as-text-tertiary); }
+.dd-resp-search-count { font-size: 11px; font-family: var(--as-font-mono); color: var(--as-text-secondary); white-space: nowrap; }
+.dd-resp-search-count.is-empty { color: var(--as-danger, #f53f3f); }
+.dd-resp-search-nav { width: 20px; height: 20px; font-size: 11px; line-height: 1; flex-shrink: 0; }
+.dd-resp-search-nav:disabled { opacity: 0.35; cursor: default; }
 .live-status { flex-shrink: 0; font-family: var(--as-font-mono); font-size: var(--as-fs-aux); font-weight: 600; font-variant-numeric: tabular-nums; padding: 2px 10px; border-radius: var(--as-radius-pill); }
 .live-status.status-success { color: var(--as-success-text); background: var(--as-success-bg); }
 .live-status.status-warning { color: var(--as-warning-text); background: var(--as-warning-bg); }

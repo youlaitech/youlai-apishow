@@ -361,6 +361,9 @@ b, strong { font-variant-numeric: tabular-nums; }
 .json-highlight .json-number { color: var(--as-json-number); }
 .json-highlight .json-boolean { color: var(--as-json-boolean); }
 .json-highlight .json-null { color: var(--as-json-null); }
+/* 响应搜索命中：叠加在语法高亮之上，当前命中加深 */
+.json-highlight mark.json-hit { background: rgba(255, 196, 0, 0.4); color: inherit; border-radius: 2px; padding: 0; }
+.json-highlight mark.json-hit.is-current { background: rgba(255, 150, 0, 0.85); color: #1d2129; outline: 1px solid rgba(255, 150, 0, 0.9); }
 .json-highlight .json-schema-comment {
   display: inline;
   color: var(--as-text-tertiary);

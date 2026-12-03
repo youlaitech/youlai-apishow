@@ -71,3 +71,19 @@ const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "
 export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
 }
+
+/**
+ * 在已生成的安全 HTML 的文本节点中叠加搜索高亮（大小写不敏感）。
+ * 只处理标签之外的文本，不会破坏语法高亮的 span 结构；
+ * 查询词先转义再匹配，与文本节点的转义口径一致。
+ */
+export function markSearchHits(html: string, query: string): string {
+  const needle = query.trim();
+  if (!needle) return html;
+  const escaped = escapeHtml(needle).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(escaped, "gi");
+  return html
+    .split(/(<[^>]*>)/g)
+    .map((part) => (part.startsWith("<") ? part : part.replace(pattern, (m) => `<mark class="json-hit">${m}</mark>`)))
+    .join("");
+}
