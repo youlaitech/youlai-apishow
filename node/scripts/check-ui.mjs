@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 发布前校验：ui/ 必须已包含界面构建产物（由 npm run sync-ui 手动同步）。
-// 发布不重新构建外部仓库，保证没有 youlai-apidoc 源码的机器也能正常 publish。
+// 发布不重新构建外部仓库，保证任何机器无需构建前端即可正常 publish。
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const uiDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "ui");
 
 if (!existsSync(path.join(uiDir, "index.html"))) {
-  console.error("缺少 ui/index.html：请先执行 npm run sync-ui 同步界面产物（需要 youlai-apidoc 仓库）。");
+  console.error("缺少 ui/index.html：请先执行 npm run sync-ui 同步界面产物（monorepo 内执行）。");
   process.exit(1);
 }
 

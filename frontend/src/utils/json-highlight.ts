@@ -3,8 +3,8 @@ import { jsonLinePropertyKey, type SchemaCommentMap } from "./schema-comments";
 /**
  * JSON 语法高亮工具
  *
- * 将 JSON 字符串转为带语法高亮标记的 HTML，用于 <pre> 展示。
- * 同时支持非 JSON 文本的展示（如纯文本错误信息）。
+ * 将 JSON 字符串转为带语法高亮标记的 HTML，用于 <pre> 展示
+ * 同时支持非 JSON 文本的展示（如纯文本错误信息）
  */
 
 /**
@@ -18,8 +18,8 @@ export function highlightJson(raw: string): string {
 }
 
 /**
- * 在只读 JSON 示例的字段行尾追加 Schema 说明。
- * 注释仅存在于生成的 HTML 中，原始 raw 始终为可解析、可复制的纯 JSON。
+ * 在只读 JSON 示例的字段行尾追加 Schema 说明
+ * 注释仅存在于生成的 HTML 中，原始 raw 始终为可解析、可复制的纯 JSON
  */
 export function highlightJsonWithComments(raw: string, comments: SchemaCommentMap): string {
   const jsonStr = normalizeJson(raw);
@@ -73,9 +73,9 @@ export function escapeHtml(text: string): string {
 }
 
 /**
- * 在已生成的安全 HTML 的文本节点中叠加搜索高亮（大小写不敏感）。
+ * 在已生成的安全 HTML 的文本节点中叠加搜索高亮（大小写不敏感）
  * 只处理标签之外的文本，不会破坏语法高亮的 span 结构；
- * 查询词先转义再匹配，与文本节点的转义口径一致。
+ * 查询词先转义再匹配，与文本节点的转义口径一致
  */
 export function markSearchHits(html: string, query: string): string {
   const needle = query.trim();

@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 /**
- * OpenAPI 3 文档（3.0/3.1/3.2 均可渲染，Swagger 2 不支持）。
+ * OpenAPI 3 文档（3.0/3.1/3.2 均可渲染，Swagger 2 不支持）
  */
 export interface OpenApiDocument {
   openapi?: string;
@@ -21,7 +21,7 @@ export interface ApishowDocEntry {
 }
 
 /**
- * 中间件选项。端点布局与 SpringDoc 对齐（界面 /apishow、文档 /v3/api-docs），建议把中间件挂在根路径。
+ * 中间件选项。端点布局与 SpringDoc 对齐（界面 /apishow、文档 /v3/api-docs），建议把中间件挂在根路径
  */
 export interface ApishowOptions {
   /** 界面挂载路径，默认 "/apishow"。 */

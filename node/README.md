@@ -108,10 +108,10 @@ const { server, url } = await startApishowServer({ document: openApiDocument }, 
 
 ## 界面产物同步
 
-`ui/` 内置 Vue 构建产物，随包一起发布。**发布时只校验产物存在，不重新构建外部仓库**；界面有更新时手动从 youlai-apishow 仓库同步：
+`ui/` 内置 Vue 构建产物，随包一起发布。**发布时只校验产物存在，不重新构建外部仓库**；界面有更新时手动从 monorepo 的 frontend/ 同步：
 
 ```bash
-# 构建 youlai-apishow 前端并复制到 ui/（默认取 ../youlai-apidoc，可用 APISHOW_REPO 指定路径）
+# 构建 monorepo 前端并复制到 node/ui/（同仓库 ../frontend，无需外部仓库）
 npm run sync-ui
 
 # 跳过构建，直接复制现有构建产物

@@ -13,8 +13,8 @@ const HOP_BY_HOP = new Set([
 ]);
 
 /**
- * 把界面发出的调试请求转发到 upstream。
- * 未配置 upstream 时交给 next()（宿主自行处理或 404）。
+ * 把界面发出的调试请求转发到 upstream
+ * 未配置 upstream 时交给 next()（宿主自行处理或 404）
  */
 export async function proxyToUpstream(
   req: IncomingMessage,

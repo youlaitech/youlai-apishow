@@ -1,7 +1,7 @@
 import type { ApishowOptions, OpenApiDocument } from "./types.js";
 
 /**
- * 文档格式不符合 OpenAPI 3.x 规范。
+ * 文档格式不符合 OpenAPI 3.x 规范
  */
 export class InvalidDocumentError extends Error {
   constructor(message: string) {
@@ -11,7 +11,7 @@ export class InvalidDocumentError extends Error {
 }
 
 /**
- * 校验是否为 OpenAPI 3.x 文档（Swagger 2 与缺失 openapi 字段均不通过）。
+ * 校验是否为 OpenAPI 3.x 文档（Swagger 2 与缺失 openapi 字段均不通过）
  */
 export function isOpenApi3(value: unknown): value is OpenApiDocument {
   if (typeof value !== "object" || value === null) {
@@ -22,7 +22,7 @@ export function isOpenApi3(value: unknown): value is OpenApiDocument {
 }
 
 /**
- * 解析并校验 document 选项（对象或异步工厂）。
+ * 解析并校验 document 选项（对象或异步工厂）
  */
 export async function resolveDocument(
   options: ApishowOptions

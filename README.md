@@ -60,19 +60,31 @@ Swagger UI 的页面交互弱，knife4j 已停止维护。apishow 只做 UI 层�
 
 网关聚合在 `apishow.gateway` 下配置 `services`（聚合的服务名列表）与 `api-docs-path`（默认 `/v3/api-docs`）。
 
+## 仓库结构（monorepo）
+
+```
+frontend/   唯一前端源码（Vue3 + Vite），产物输出 frontend/dist
+java/       Maven 多模块（Spring Boot / Gateway Starter），坐标 tech.youlai:apishow-*
+node/       npm 包 @apishow/apishow（Connect 中间件 + CLI）
+```
+
+各端独立打包发布：Maven 从根 POM 发布，npm 在 `node/` 下 publish；界面改动只需改 `frontend/` 一处。
+
 ## 构建
 
-前端产物写入 `apishow-core/src/main/resources/META-INF/resources/apishow/`，再由 Maven 打进 JAR：
+前端构建后，`java/apishow-core` 在 Maven process-resources 阶段自动把 `frontend/dist` 打进 JAR 的 `META-INF/resources/apishow/`（产物缺失时 enforcer 直接报错）：
 
 ```bash
-cd apishow-core/frontend
+cd frontend
 pnpm install
 pnpm test
 pnpm build
 
-cd ../..
+cd ..
 mvn clean verify
 ```
+
+Node 包构建见 `node/README.md`（`npm run sync-ui` 从同仓 `frontend/` 取产物）。
 
 ## 发布到 Maven Central
 

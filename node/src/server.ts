@@ -16,8 +16,8 @@ export interface ApishowServer {
 }
 
 /**
- * 创建挂载了 Apishow 的独立 HTTP 服务（CLI 使用，也可嵌入脚本）。
- * 根路径与 /doc.html 自动重定向到界面。
+ * 创建挂载了 Apishow 的独立 HTTP 服务（CLI 使用，也可嵌入脚本）
+ * 根路径与 /doc.html 自动重定向到界面
  */
 export function createApishowServer(options: ApishowOptions = {}): http.Server {
   const handler = createApishowHandler(options);
@@ -35,7 +35,7 @@ export function createApishowServer(options: ApishowOptions = {}): http.Server {
 }
 
 /**
- * 创建并启动独立服务，返回服务实例与入口地址。
+ * 创建并启动独立服务，返回服务实例与入口地址
  */
 export async function startApishowServer(
   options: ApishowOptions = {},

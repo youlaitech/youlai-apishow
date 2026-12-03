@@ -15,7 +15,7 @@ interface Context {
 }
 
 /**
- * 归一化路径：去首尾斜杠；空值归一为根路径 "/"。
+ * 归一化路径：去首尾斜杠；空值归一为根路径 "/"
  */
 export function normalizeRoute(route: string | undefined, fallback: string): string {
   const trimmed = (route ?? fallback).replace(/^\/+|\/+$/g, "");
@@ -23,8 +23,8 @@ export function normalizeRoute(route: string | undefined, fallback: string): str
 }
 
 /**
- * 创建 Connect 风格中间件。建议挂载在根路径：app.use(apishow({...}))。
- * 端点布局与 SpringDoc 一致：界面 /apishow、文档 /v3/api-docs（可用 route/docsPath 调整）。
+ * 创建 Connect 风格中间件。建议挂载在根路径：app.use(apishow({...}))
+ * 端点布局与 SpringDoc 一致：界面 /apishow、文档 /v3/api-docs（可用 route/docsPath 调整）
  */
 export function apishow(options: ApishowOptions = {}): ApishowMiddleware {
   const ctx: Context = {
@@ -46,7 +46,7 @@ export function apishow(options: ApishowOptions = {}): ApishowMiddleware {
 }
 
 /**
- * 创建可直接交给 http.createServer 的处理器（未匹配路径返回 404）。
+ * 创建可直接交给 http.createServer 的处理器（未匹配路径返回 404）
  */
 export function createApishowHandler(
   options: ApishowOptions = {}
@@ -118,7 +118,7 @@ async function handle(
 }
 
 /**
- * 单体模式文档端点：document 内置校验后直出；docUrl 服务端拉取后同源提供。
+ * 单体模式文档端点：document 内置校验后直出；docUrl 服务端拉取后同源提供
  */
 async function serveDoc(res: ServerResponse, ctx: Context): Promise<void> {
   const inline = await resolveDocument(ctx.options);
@@ -140,8 +140,8 @@ async function serveDoc(res: ServerResponse, ctx: Context): Promise<void> {
 }
 
 /**
- * 网关模式：swagger-config 指向本服务的分组端点，浏览器全部同源请求。
- * 未配置 docs 时返回 404，前端自动降级为单体模式。
+ * 网关模式：swagger-config 指向本服务的分组端点，浏览器全部同源请求
+ * 未配置 docs 时返回 404，前端自动降级为单体模式
  */
 function serveSwaggerConfig(res: ServerResponse, ctx: Context): void {
   const docs = ctx.options.docs;
@@ -172,7 +172,7 @@ async function serveGroupDoc(
 }
 
 /**
- * 服务端拉取远程文档并同源返回；相对地址需要配置 upstream。
+ * 服务端拉取远程文档并同源返回；相对地址需要配置 upstream
  */
 async function serveFetchedDoc(
   res: ServerResponse,
@@ -209,7 +209,7 @@ async function serveFetchedDoc(
 }
 
 /**
- * 解析请求路径：Express 挂载时优先 originalUrl（req.url 已被剥去挂载前缀）。
+ * 解析请求路径：Express 挂载时优先 originalUrl（req.url 已被剥去挂载前缀）
  */
 function effectivePath(req: IncomingMessage): string {
   const originalUrl = (req as IncomingMessage & { originalUrl?: string }).originalUrl;

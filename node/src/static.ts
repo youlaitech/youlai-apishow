@@ -26,8 +26,8 @@ const MIME_TYPES: Record<string, string> = {
 const UI_DIRECTORY = path.resolve(__dirname, "..", "ui");
 
 /**
- * 提供界面静态文件（index.html 与 assets 下的 hash 资源）。
- * 命中返回 true；未命中或路径非法返回 false，交给调用方处理。
+ * 提供界面静态文件（index.html 与 assets 下的 hash 资源）
+ * 命中返回 true；未命中或路径非法返回 false，交给调用方处理
  */
 export function serveUiStatic(subPath: string, res: ServerResponse): boolean {
   let relative = subPath.replace(/^\/+/, "");
