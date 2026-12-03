@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>API 文档</title>
+    <link rel="stylesheet" href="style.css" />
+    <!-- APISHOW_CONFIG -->
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">A</span>
+          <span id="brand-title">API 文档</span>
+        </div>
+        <div class="topbar-actions">
+          <input id="search" class="search" type="search" placeholder="搜索接口、路径或标签" autocomplete="off" />
+          <button id="theme-toggle" class="button" type="button">切换主题</button>
+          <span id="version" class="version"></span>
+        </div>
+      </header>
+      <div class="body">
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <span>接口列表</span>
+            <span class="sidebar-tools">
+              <button id="expand-all" class="link-button" type="button">展开</button>
+              <button id="collapse-all" class="link-button" type="button">收起</button>
+            </span>
+          </div>
+          <div id="groups" class="groups"></div>
+        </aside>
+        <main id="main" class="main">
+          <div class="empty">加载中...</div>
+        </main>
+      </div>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>

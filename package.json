@@ -1,0 +1,36 @@
+{
+  "name": "@youlai/apishow",
+  "version": "0.1.0",
+  "description": "OpenAPI 3 接口文档 UI，可挂载到 Express、Nest、Fastify 等 Node 服务",
+  "keywords": ["openapi", "swagger", "api-docs", "express", "nest"],
+  "license": "MIT",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./esm/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./ui/*": "./ui/*"
+  },
+  "files": [
+    "dist",
+    "esm",
+    "ui"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.js",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.6.0"
+  }
+}
