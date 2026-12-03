@@ -39,10 +39,10 @@
     </scm>
 
     <modules>
-        <module>apishow-dependencies</module>
-        <module>apishow-core</module>
-        <module>apishow-spring-boot-starter</module>
-        <module>apishow-gateway-spring-boot-starter</module>
+        <module>java/apishow-dependencies</module>
+        <module>java/apishow-core</module>
+        <module>java/apishow-spring-boot-starter</module>
+        <module>java/apishow-gateway-spring-boot-starter</module>
     </modules>
 
     <!-- 子模块依赖版本统一由 BOM 解析 -->

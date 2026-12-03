@@ -8,6 +8,7 @@
         <groupId>tech.youlai</groupId>
         <artifactId>apishow-parent</artifactId>
         <version>0.4.0</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
 
     <!-- 网关聚合 Starter：在 Gateway 网关上引入，聚合各微服务 OpenAPI 文档 -->

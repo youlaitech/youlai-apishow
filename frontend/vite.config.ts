@@ -2,9 +2,10 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { resolve } from "path";
 
-// 构建产物直接输出到 core 模块的静态资源目录
-// Spring Boot 会自动将 META-INF/resources 下的文件作为静态资源提供服务
-const outputDir = resolve(__dirname, "../src/main/resources/META-INF/resources/apishow");
+// monorepo 唯一前端：产物输出到 frontend/dist，
+// Java 侧由 maven-resources-plugin 拷贝进 apishow-core 的 META-INF/resources/apishow，
+// Node 侧由 node/scripts/sync-ui.mjs 取用，均不再各自持有源码。
+const outputDir = resolve(__dirname, "dist");
 
 export default defineConfig({
   plugins: [vue()],

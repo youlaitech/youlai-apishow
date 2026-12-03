@@ -13,8 +13,8 @@ target/
 .settings/
 
 # Frontend
-apishow-core/frontend/node_modules/
-apishow-core/frontend/dist/
+frontend/node_modules/
+frontend/dist/
 apishow-core/frontend/coverage/
 
 # Logs
