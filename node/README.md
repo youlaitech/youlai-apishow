@@ -44,6 +44,18 @@ app.use(apishow({
 
 Supports OpenAPI 3.0 / 3.1 / 3.2; all document sources are proxied same-origin.
 
+## Publish
+
+`publishConfig` fixes `access: public` and the official registry, so a local `.npmrc` mirror does not affect publishing:
+
+```bash
+npm login --registry=https://registry.npmjs.org
+npm pack --dry-run
+npm publish
+```
+
+Published versions are immutable; bump `package.json` before each release.
+
 ## License
 
 [Apache-2.0](./LICENSE) · Part of [ApiShow](https://github.com/youlaitech/youlai-apishow)

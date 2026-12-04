@@ -44,6 +44,18 @@ app.use(apishow({
 
 支持 OpenAPI 3.0 / 3.1 / 3.2；所有文档来源均服务端同源代理。
 
+## 发布
+
+`publishConfig` 已固定 `access: public` 与官方 registry，本机 `.npmrc` 指向镜像源也不影响发布：
+
+```bash
+npm login --registry=https://registry.npmjs.org
+npm pack --dry-run
+npm publish
+```
+
+版本发布后不可覆盖，发布前更新 `package.json` 版本号。
+
 ## 许可
 
 [Apache-2.0](./LICENSE) · [ApiShow](https://github.com/youlaitech/youlai-apishow) 项目的一部分

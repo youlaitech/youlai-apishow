@@ -12,9 +12,10 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://atomgit.com/youlai/youlai-apishow-node.git"
+    "url": "git+https://github.com/youlaitech/youlai-apishow.git",
+    "directory": "node"
   },
-  "homepage": "https://github.com/youlaitech/youlai-apishow",
+  "homepage": "https://github.com/youlaitech/youlai-apishow/tree/master/node",
   "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -38,6 +39,10 @@
   ],
   "engines": {
     "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
