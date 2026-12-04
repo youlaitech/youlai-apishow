@@ -22,13 +22,13 @@ function checkVersion(doc: OpenAPIDocument): string {
     return "";
   }
   if (major === 3 && minor === 0) {
-    return "当前文档为 OpenAPI " + version + "，界面按 3.1 解析，部分字段可能显示不全；建议将 springdoc 升级到 3.x（默认输出 3.1）。";
+    return "当前文档为 OpenAPI " + version + "，界面按 3.1 解析，部分字段可能显示不全；建议使用输出 OpenAPI 3.1 的文档生成工具。";
   }
   if (major === 3 && minor === 2) {
     return "当前文档为 OpenAPI " + version + "，按 3.1 语义渲染，3.2 新增字段暂不展示。";
   }
   if (major === 2 || major === 1) {
-    throw new Error("不支持 Swagger " + version + "（OpenAPI 2）：本项目仅支持 OpenAPI 3.1，请迁移到 springdoc 3.x。");
+    throw new Error("不支持 Swagger " + version + "（OpenAPI 2）：本项目仅支持 OpenAPI 3.x，请改用输出 OpenAPI 3.x 的文档生成工具。");
   }
   throw new Error("无法识别的文档版本：" + (version || "缺失 openapi 字段"));
 }
