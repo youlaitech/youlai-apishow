@@ -128,11 +128,12 @@ npm test        # node --test，要求 ui/ 与 dist/ 已就绪
 
 ## 发布
 
-`@apishow/apishow` 是 scope 包，需要 npm 上的 `apishow` 组织权限，公开发布必须带 `--access public`：
+`@apishow/apishow` 是 scope 包，需要 npm 上的 `apishow` 组织权限。`publishConfig` 已固定 `access: public` 与官方 registry，本机 `.npmrc` 指向镜像源也不影响发布：
 
 ```bash
+npm login --registry=https://registry.npmjs.org
 npm pack --dry-run
-npm publish --access public
+npm publish
 ```
 
 版本发布后不可覆盖，按语义化版本更新 `package.json`。
