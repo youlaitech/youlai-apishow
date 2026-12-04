@@ -1,106 +1,50 @@
-# apishow
+# ApiShow
 
-Spring Boot Starter，为 springdoc 生成的 OpenAPI 文档提供自建 UI，替代 knife4j。
+[![Maven Central](https://img.shields.io/maven-central/v/tech.youlai/apishow-spring-boot-starter)](https://central.sonatype.com/artifact/tech.youlai/apishow-spring-boot-starter)
+[![npm](https://img.shields.io/npm/v/@apishow/apishow)](https://www.npmjs.com/package/@apishow/apishow)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue)](./LICENSE)
 
-文档：https://www.youlai.tech/docs/ecosystem/apishow/
-仓库：https://github.com/youlaitech/youlai-apishow
+**English** | [简体中文](./README.zh-CN.md)
 
-## 背景
+Modern OpenAPI 3 documentation UI. One frontend, multiple runtimes — grouped navigation, schema rendering, live debugging, and export.
 
-Swagger UI 的页面交互弱，knife4j 已停止维护。apishow 只做 UI 层：不生成文档、不定义协议，输入始终是 springdoc 通过 `/v3/api-docs` 输出的 OpenAPI 文档。
+[Documentation](https://www.youlai.tech/docs/ecosystem/apishow/) · [Live Demo](https://api.youlai.tech/doc.html)
 
-## 协议
+## Spring Boot
 
-以 OpenAPI 规范为唯一依据。凡是规范没有定义的字段，apishow 都不作为功能依赖；`x-` 扩展只在明确兼容生态习惯时读取。
-
-### 支持的版本
-
-| 版本 | 行为 |
-| --- | --- |
-| 3.1.x | 完整解析（JSON Schema 2020-12） |
-| 3.0.x | 加载并提示，按 3.1 语义渲染 |
-| 3.2.x | 按 3.1 语义渲染，新增字段暂不展示 |
-| 2.0 | 拒绝，需迁移到 springdoc 3.x |
-
-### 字段来源
-
-| 展示内容 | 读取字段 |
-| --- | --- |
-| 分组 | `tags`、`operation.tags` |
-| 接口 | `paths`、`operation.summary`、`operation.description`、`operation.deprecated` |
-| 参数 | `parameters[]`、`requestBody` |
-| 鉴权 | `components.securitySchemes`、`operation.security` |
-| 服务地址 | `servers` |
-| 响应 | `responses[].content` |
-
-### 扩展字段
-
-`x-` 前缀是 OpenAPI 预留的扩展位。apishow 读取两个扩展：
-
-- `x-order`：knife4j 用于指定显示顺序，值小的在前，由 `@ApiOperationSupport(order)` 写入文档
-- `x-group`：指定接口所属的二级分组，用于生成 `tag → 二级分组 → 接口` 三级导航
-
-未声明 `x-order` 时，分组按名称、接口按路径排序。`tagsSorter`、`operationsSorter` 是 Swagger UI 的界面参数，不属于规范，apishow 不读取。
-
-## 模块
-
-| 模块 | 说明 |
-| --- | --- |
-| `apishow-dependencies` | 版本管理 BOM，只管理 apishow 自身模块 |
-| `apishow-core` | 前端静态资源、配置属性、工具类 |
-| `apishow-spring-boot-starter` | WebMvc 单体应用自动配置与 `/doc.html` 入口 |
-| `apishow-gateway-spring-boot-starter` | Spring Cloud Gateway 文档聚合 |
-
-## 配置
-
-| 属性 | 默认值 | 说明 |
-| --- | --- | --- |
-| `apishow.enabled` | `true` | 关闭后不注册文档入口与静态资源 |
-| `apishow.path` | `/doc.html` | 文档入口路径，页面资源固定在 `/apishow/` |
-
-网关聚合在 `apishow.gateway` 下配置 `services`（聚合的服务名列表）与 `api-docs-path`（默认 `/v3/api-docs`）。
-
-## 仓库结构（monorepo）
-
-```
-frontend/   唯一前端源码（Vue3 + Vite），产物输出 frontend/dist
-java/       Maven 多模块（Spring Boot / Gateway Starter），坐标 tech.youlai:apishow-*
-node/       npm 包 @apishow/apishow（Connect 中间件 + CLI）
+```xml
+<dependency>
+    <groupId>tech.youlai</groupId>
+    <artifactId>apishow-spring-boot-starter</artifactId>
+    <version>0.4.1</version>
+</dependency>
 ```
 
-各端独立打包发布：Maven 从根 POM 发布，npm 在 `node/` 下 publish；界面改动只需改 `frontend/` 一处。
+Requires Java 17+, Spring Boot 4.x, springdoc-openapi 3.x. Open `http://localhost:8080/doc.html` — no further configuration. Gateway aggregation: use `apishow-gateway-spring-boot-starter`.
 
-## 构建
-
-前端构建后，`java/apishow-core` 在 Maven process-resources 阶段自动把 `frontend/dist` 打进 JAR 的 `META-INF/resources/apishow/`（产物缺失时 enforcer 直接报错）：
+## Node.js
 
 ```bash
-cd frontend
-pnpm install
-pnpm test
-pnpm build
-
-cd ..
-mvn clean verify
+npm install @apishow/apishow
 ```
 
-Node 包构建见 `node/README.md`（`npm run sync-ui` 从同仓 `frontend/` 取产物）。
-
-## 发布到 Maven Central
-
-Maven Central 不允许覆盖已发布版本，发布前先按实际情况升版本：
-
-`versions:set` 只改继承父 POM 的模块，`apishow-dependencies` 不继承父 POM，需手动改它的 `<version>`，否则父 POM 的 BOM import 解析不到新版本。
-
-```powershell
-# 1. 升版本，取下一个未发布版本号
-mvn versions:set "-DnewVersion=0.4.0" "-DgenerateBackupPoms=false"
-
-# 2. 本地验证：测试、编译、sources、javadoc、GPG 签名
-mvn clean verify
-
-# 3. 上传到 Central Portal
-mvn clean deploy
+```js
+import { apishow } from "@apishow/apishow";
+app.use(apishow({ document: openApiDocument, upstream: "http://127.0.0.1:8080" }));
 ```
 
-`deploy` 只上传到 Central Portal，还需在 Portal 的 Deployments 中确认并点 **Publish**。
+CLI and all options: [node/README.md](./node/README.md).
+
+## Repository
+
+```
+frontend/   Shared UI (Vue 3 + Vite)
+java/       Maven modules — tech.youlai:apishow-*
+node/       npm package @apishow/apishow
+```
+
+Build the frontend first (`cd frontend && pnpm install && pnpm build`), then `mvn clean verify`. Each runtime is published independently.
+
+## License
+
+[Apache-2.0](./LICENSE)

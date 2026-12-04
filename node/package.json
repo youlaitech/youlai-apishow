@@ -1,8 +1,14 @@
 {
   "name": "@apishow/apishow",
   "version": "0.1.0",
-  "description": "OpenAPI 3 接口文档 UI，可挂载到 Express、Nest、Fastify 等 Node 服务",
-  "keywords": ["openapi", "swagger", "api-docs", "express", "nest"],
+  "description": "Modern OpenAPI 3 documentation UI for Node.js — zero-dependency Connect middleware and CLI with live debugging",
+  "keywords": [
+    "openapi",
+    "swagger",
+    "api-docs",
+    "express",
+    "nest"
+  ],
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
