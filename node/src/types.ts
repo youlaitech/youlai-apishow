@@ -21,13 +21,15 @@ export interface ApishowDocEntry {
 }
 
 /**
- * 中间件选项。端点布局与 SpringDoc 对齐（界面 /apishow、文档 /v3/api-docs），建议把中间件挂在根路径
+ * 中间件选项。端点布局：界面 /apishow、文档 /v3/api-docs，建议把中间件挂在根路径
  */
 export interface ApishowOptions {
   /** 界面挂载路径，默认 "/apishow"。 */
   route?: string;
   /** 文档端点路径，默认 "/v3/api-docs"。 */
   docsPath?: string;
+  /** 界面入口路径，例如 "/doc.html"；配置后 route 目录与 /doc.html 均跳转到该地址。 */
+  entry?: string;
   /** 内置文档：对象或返回文档的函数（单体模式），优先于 docUrl。 */
   document?: OpenApiDocument | (() => OpenApiDocument | Promise<OpenApiDocument>);
   /** 远程文档地址：服务端拉取后在本服务同源提供（单体模式）。 */

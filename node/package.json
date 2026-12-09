@@ -1,6 +1,6 @@
 {
   "name": "@apishow/apishow",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Modern OpenAPI 3 documentation UI for Node.js — zero-dependency Connect middleware and CLI with live debugging",
   "keywords": [
     "openapi",
@@ -38,7 +38,7 @@
     "THIRD-PARTY-NOTICES"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "publishConfig": {
     "access": "public",
@@ -48,8 +48,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "sync-ui": "node scripts/sync-ui.mjs",
+    "pretest": "npm run build",
     "test": "node --test test/*.test.js",
-    "prepublishOnly": "node scripts/check-ui.mjs && npm run build && npm test"
+    "prepublishOnly": "node scripts/sync-ui.mjs && node scripts/check-ui.mjs && npm test"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

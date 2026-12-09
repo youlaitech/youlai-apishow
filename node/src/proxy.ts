@@ -12,11 +12,16 @@ const HOP_BY_HOP = new Set([
   "upgrade",
 ]);
 
+const MAX_UPSTREAM_BODY = 10 * 1024 * 1024;
+const UPSTREAM_TIMEOUT_MS = 30_000;
+
+class PayloadTooLargeError extends Error {}
+
 /**
  * 把界面发出的调试请求转发到 upstream
  * 未配置 upstream 时交给 next()（宿主自行处理或 404）
  */
-export async function proxyToUpstream(
+export async function forwardOrNext(
   req: IncomingMessage,
   res: ServerResponse,
   upstream: string | undefined,
@@ -47,6 +52,7 @@ export async function proxyToUpstream(
       method,
       headers,
       body: body === undefined ? undefined : new Uint8Array(body),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
 
     const responseHeaders: Record<string, string> = {};
@@ -58,6 +64,9 @@ export async function proxyToUpstream(
       responseHeaders[key] = value;
     }
     const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > MAX_UPSTREAM_BODY) {
+      throw new PayloadTooLargeError("Upstream response too large");
+    }
     responseHeaders["content-length"] = String(buffer.length);
     res.writeHead(response.status, responseHeaders);
     res.end(method === "HEAD" ? undefined : buffer);
@@ -65,16 +74,26 @@ export async function proxyToUpstream(
     if (res.headersSent) {
       return;
     }
-    const message = error instanceof Error ? error.message : "代理请求失败";
-    res.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Apishow 代理请求失败：" + message);
+    const status = error instanceof PayloadTooLargeError ? 413 : 502;
+    const message = error instanceof Error ? error.message : "Proxy request failed";
+    res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Apishow proxy request failed: " + message);
   }
 }
 
 function readBody(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    let size = 0;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_UPSTREAM_BODY) {
+        reject(new PayloadTooLargeError("Request body too large"));
+        req.resume();
+        return;
+      }
+      chunks.push(chunk);
+    });
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });

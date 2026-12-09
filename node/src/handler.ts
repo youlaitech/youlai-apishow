@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { InvalidDocumentError, resolveDocument } from "./document.js";
-import { proxyToUpstream } from "./proxy.js";
+import { forwardOrNext } from "./proxy.js";
 import { serveUiStatic } from "./static.js";
 import type { ApishowMiddleware, ApishowOptions, NextFunction } from "./types.js";
 
@@ -10,6 +10,7 @@ const TEXT_TYPE = "text/plain; charset=utf-8";
 interface Context {
   route: string;
   docsPath: string;
+  entry?: string;
   upstream?: string;
   options: ApishowOptions;
 }
@@ -24,12 +25,13 @@ export function normalizeRoute(route: string | undefined, fallback: string): str
 
 /**
  * 创建 Connect 风格中间件。建议挂载在根路径：app.use(apishow({...}))
- * 端点布局与 SpringDoc 一致：界面 /apishow、文档 /v3/api-docs（可用 route/docsPath 调整）
+ * 端点布局：界面 /apishow、文档 /v3/api-docs（可用 route/docsPath 调整）
  */
 export function apishow(options: ApishowOptions = {}): ApishowMiddleware {
   const ctx: Context = {
     route: normalizeRoute(options.route, "/apishow"),
     docsPath: normalizeRoute(options.docsPath, "/v3/api-docs"),
+    entry: options.entry ? normalizeRoute(options.entry, "") : undefined,
     upstream: options.upstream?.trim() || undefined,
     options,
   };
@@ -38,9 +40,11 @@ export function apishow(options: ApishowOptions = {}): ApishowMiddleware {
       if (res.headersSent) {
         return;
       }
-      const message = error instanceof Error ? error.message : "文档服务异常";
-      const status = error instanceof InvalidDocumentError ? 400 : 500;
-      respondJson(res, status, { error: message });
+      if (next) {
+        next(error);
+        return;
+      }
+      respondError(res, error);
     });
   };
 }
@@ -53,11 +57,16 @@ export function createApishowHandler(
 ): (req: IncomingMessage, res: ServerResponse) => void {
   const middleware = apishow(options);
   return (req, res) => {
-    middleware(req, res, () => {
-      if (!res.headersSent) {
-        res.writeHead(404, { "Content-Type": TEXT_TYPE });
-        res.end("Not Found");
+    middleware(req, res, (error?: unknown) => {
+      if (res.headersSent) {
+        return;
       }
+      if (error !== undefined) {
+        respondError(res, error);
+        return;
+      }
+      res.writeHead(404, { "Content-Type": TEXT_TYPE });
+      res.end("Not Found");
     });
   };
 }
@@ -76,9 +85,9 @@ async function handle(
   // 非只读请求：界面与文档端点只支持 GET/HEAD，其余一律交给代理或宿主
   if (method !== "GET" && method !== "HEAD") {
     if (path === uiPrefix || path.startsWith(`${uiPrefix}/`)) {
-      respondText(res, 405, "Method Not Allowed");
+      respondText(res, 405, "Method Not Allowed", { Allow: "GET, HEAD" });
     } else {
-      await proxyToUpstream(req, res, ctx.upstream, next);
+      await forwardOrNext(req, res, ctx.upstream, next);
     }
     return;
   }
@@ -96,25 +105,41 @@ async function handle(
     return;
   }
 
-  if (ctx.route !== "/" && (path === "/doc.html" || path === "/doc.html/")) {
-    redirect(res, `${ctx.route}/`);
-    return;
-  }
-  if (ctx.route !== "/" && path === ctx.route) {
-    redirect(res, `${ctx.route}/`);
-    return;
-  }
-  if (path === `${uiPrefix}/` || path === `${uiPrefix}/index.html`) {
-    if (!serveUiStatic("/", res)) {
-      respondText(res, 500, "Apishow 界面资源缺失：请在包目录执行 npm run sync-ui 生成 ui/");
+  if (ctx.entry) {
+    // entry 是唯一界面入口，目录与旧 /doc.html 一律跳转过去；资源仍在 route 目录下
+    if (path === ctx.entry) {
+      serveIndex(res);
+      return;
     }
-    return;
+    if (
+      path === `${ctx.entry}/` ||
+      path === "/doc.html" ||
+      path === "/doc.html/" ||
+      path === ctx.route ||
+      path === `${uiPrefix}/`
+    ) {
+      redirect(res, ctx.entry);
+      return;
+    }
+  } else {
+    if (ctx.route !== "/" && (path === "/doc.html" || path === "/doc.html/")) {
+      redirect(res, `${ctx.route}/`);
+      return;
+    }
+    if (ctx.route !== "/" && path === ctx.route) {
+      redirect(res, `${ctx.route}/`);
+      return;
+    }
+    if (path === `${uiPrefix}/` || path === `${uiPrefix}/index.html`) {
+      serveIndex(res);
+      return;
+    }
   }
   if (path.startsWith(`${uiPrefix}/`) && serveUiStatic(path.slice(uiPrefix.length), res)) {
     return;
   }
 
-  await proxyToUpstream(req, res, ctx.upstream, next);
+  await forwardOrNext(req, res, ctx.upstream, next);
 }
 
 /**
@@ -134,9 +159,7 @@ async function serveDoc(res: ServerResponse, ctx: Context): Promise<void> {
     await serveFetchedDoc(res, ctx.options.docs[0].url, ctx.upstream);
     return;
   }
-  respondJson(res, 404, {
-    error: "未配置 document/docUrl/docs，无法提供 OpenAPI 文档",
-  });
+  respondJson(res, 404, { error: "No OpenAPI document configured: set document, docUrl or docs" });
 }
 
 /**
@@ -146,7 +169,7 @@ async function serveDoc(res: ServerResponse, ctx: Context): Promise<void> {
 function serveSwaggerConfig(res: ServerResponse, ctx: Context): void {
   const docs = ctx.options.docs;
   if (!docs?.length) {
-    respondJson(res, 404, { error: "未配置 docs，单体模式无需 swagger-config" });
+    respondJson(res, 404, { error: "docs not configured; swagger-config requires multi-group mode" });
     return;
   }
   respondJson(res, 200, {
@@ -165,7 +188,7 @@ async function serveGroupDoc(
   // effectivePath 已对整条路径做过一次解码，此处不能重复解码（分组名含 % 会被破坏）
   const entry = ctx.options.docs?.find((doc) => doc.name === name);
   if (!entry) {
-    respondJson(res, 404, { error: `未知的文档分组：${name}` });
+    respondJson(res, 404, { error: `Unknown document group: ${name}` });
     return;
   }
   await serveFetchedDoc(res, entry.url, ctx.upstream);
@@ -182,7 +205,7 @@ async function serveFetchedDoc(
   let target = url;
   if (!/^https?:\/\//i.test(url)) {
     if (!upstream) {
-      respondJson(res, 400, { error: "相对文档地址需要配置 upstream：" + url });
+      respondJson(res, 400, { error: `Relative document URL requires upstream: ${url}` });
       return;
     }
     target = upstream.replace(/\/+$/, "") + url;
@@ -190,7 +213,7 @@ async function serveFetchedDoc(
   try {
     const response = await fetch(target, { headers: { accept: "application/json" } });
     if (!response.ok) {
-      respondJson(res, 502, { error: `拉取文档失败：${response.status} ${target}` });
+      respondJson(res, 502, { error: `Failed to fetch document: ${response.status} ${target}` });
       return;
     }
     const body = await response.text();
@@ -204,7 +227,7 @@ async function serveFetchedDoc(
       return;
     }
     const message = error instanceof Error ? error.message : String(error);
-    respondJson(res, 502, { error: `拉取文档失败：${message}` });
+    respondJson(res, 502, { error: `Failed to fetch document: ${message}` });
   }
 }
 
@@ -221,9 +244,24 @@ function effectivePath(req: IncomingMessage): string {
   }
 }
 
+/**
+ * 输出界面 index.html；资源缺失时提示重新生成
+ */
+function serveIndex(res: ServerResponse): void {
+  if (!serveUiStatic("/", res)) {
+    respondText(res, 500, "Apishow UI assets missing: run npm run sync-ui in the package directory");
+  }
+}
+
 function redirect(res: ServerResponse, location: string): void {
   res.writeHead(302, { Location: location });
   res.end();
+}
+
+function respondError(res: ServerResponse, error: unknown): void {
+  const message = error instanceof Error ? error.message : "Document service error";
+  const status = error instanceof InvalidDocumentError ? 400 : 500;
+  respondJson(res, status, { error: message });
 }
 
 function respondJson(res: ServerResponse, status: number, body: unknown): void {
@@ -234,10 +272,15 @@ function respondJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(res.req?.method === "HEAD" ? undefined : JSON.stringify(body));
 }
 
-function respondText(res: ServerResponse, status: number, body: string): void {
+function respondText(
+  res: ServerResponse,
+  status: number,
+  body: string,
+  headers: Record<string, string> = {}
+): void {
   if (res.headersSent) {
     return;
   }
-  res.writeHead(status, { "Content-Type": TEXT_TYPE });
+  res.writeHead(status, { "Content-Type": TEXT_TYPE, ...headers });
   res.end(res.req?.method === "HEAD" ? undefined : body);
 }

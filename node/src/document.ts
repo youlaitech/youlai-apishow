@@ -33,7 +33,7 @@ export async function resolveDocument(
   }
   const document = typeof source === "function" ? await source() : source;
   if (!isOpenApi3(document)) {
-    throw new InvalidDocumentError("文档必须是 OpenAPI 3.x 对象");
+    throw new InvalidDocumentError("Document must be an OpenAPI 3.x object");
   }
   return document;
 }

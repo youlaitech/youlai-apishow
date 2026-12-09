@@ -2,7 +2,7 @@
 // monorepo 同仓装配：从仓库根 frontend/ 构建前端并复制到本包 ui/。
 // ui/ 随包提交与发布；APISHOW_SKIP_BUILD=1 可跳过构建直接复制现有 frontend/dist。
 import { execSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,7 +28,8 @@ if (!existsSync(path.join(distDir, "index.html"))) {
   process.exit(1);
 }
 
-// 覆盖式复制：hash 命名保证同名内容一致；旧 hash 残留文件由 git add -A 提交时一并处理
+// 清空目标目录，避免旧 hash 资源残留
+rmSync(targetDir, { recursive: true, force: true });
 mkdirSync(targetDir, { recursive: true });
-cpSync(distDir, targetDir, { recursive: true, force: true });
+cpSync(distDir, targetDir, { recursive: true });
 console.log(`已同步界面产物到 node/ui/（来源：${distDir}）`);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 发布前校验：ui/ 必须已包含界面构建产物（由 npm run sync-ui 手动同步）。
-// 发布不重新构建外部仓库，保证任何机器无需构建前端即可正常 publish。
+// 发布前校验：ui/ 必须已包含界面构建产物。
+// prepublishOnly 会先执行 sync-ui，本脚本只校验产物完整。
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
