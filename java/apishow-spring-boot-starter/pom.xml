@@ -8,33 +8,33 @@
         <groupId>tech.youlai</groupId>
         <artifactId>apishow-parent</artifactId>
         <version>0.4.1</version>
-        <relativePath>../../pom.xml</relativePath>
+        <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <!-- 单体应用 Starter：引入后自动注册文档 UI + 跳转控制器 -->
+    <!-- Single-application starter: registers the UI and entry controller -->
     <artifactId>apishow-spring-boot-starter</artifactId>
 
-    <name>apishow-spring-boot-starter</name>
-    <description>apishow 单体应用 Starter — Spring Boot 4 / Jakarta WebMvc</description>
+    <name>ApiShow Spring Boot Starter</name>
+    <description>OpenAPI 3 documentation UI starter for Spring Boot MVC applications</description>
 
     <dependencies>
-        <!-- 核心模块：前端静态资源 + 配置属性 + 工具类 -->
+        <!-- UI assets, configuration properties and shared utilities -->
         <dependency>
             <groupId>tech.youlai</groupId>
             <artifactId>apishow-core</artifactId>
         </dependency>
-        <!-- Spring Boot WebMvc（自动配置需要 ConditionalOnWebApplication） -->
+        <!-- WebMvc classes used by the auto-configuration conditions -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
             <version>${spring-boot.version}</version>
             <scope>provided</scope>
         </dependency>
-        <!-- SpringDoc OpenAPI WebMvc — 提供 /v3/api-docs 端点 -->
+        <!-- SpringDoc WebMvc serves /v3/api-docs; applications keep their own version -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <scope>provided</scope>
+            <optional>true</optional>
         </dependency>
     </dependencies>
 

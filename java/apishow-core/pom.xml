@@ -8,24 +8,24 @@
         <groupId>tech.youlai</groupId>
         <artifactId>apishow-parent</artifactId>
         <version>0.4.1</version>
-        <relativePath>../../pom.xml</relativePath>
+        <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <!-- 核心模块：打包前端静态资源 + 配置属性 + 工具类 -->
+    <!-- Bundles the UI assets, configuration properties and shared utilities -->
     <artifactId>apishow-core</artifactId>
 
-    <name>apishow-core</name>
-    <description>apishow 核心：前端静态资源、配置属性、工具类</description>
+    <name>ApiShow Core</name>
+    <description>Shared UI resources and configuration for ApiShow</description>
 
     <dependencies>
-        <!-- ApishowProperties 的 @ConfigurationProperties 注解来自 spring-boot 主 jar -->
+        <!-- @ConfigurationProperties comes from the spring-boot jar -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot</artifactId>
             <version>${spring-boot.version}</version>
             <scope>provided</scope>
         </dependency>
-        <!-- 配置属性元数据（编译期生成 additional-spring-configuration-metadata.json） -->
+        <!-- Generates additional-spring-configuration-metadata.json at compile time -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
@@ -50,14 +50,14 @@
 
     <build>
         <plugins>
-            <!-- monorepo：把仓库根 frontend/dist 的构建产物打进 jar 的 META-INF/resources/apishow。
-                 产物由前端目录执行 pnpm run build 生成；发布 jar 前必须先构建前端。 -->
+            <!-- Copies frontend/dist into META-INF/resources/apishow in the jar.
+                 Build the frontend with pnpm run build before packaging. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-clean-plugin</artifactId>
                 <version>3.4.0</version>
                 <executions>
-                    <!-- 先清理旧产物：hash 资源逐次累积会让 jar 携带失效文件 -->
+                    <!-- Removes stale hashed assets left by earlier frontend builds -->
                     <execution>
                         <id>clean-stale-frontend</id>
                         <phase>process-resources</phase>
@@ -89,34 +89,28 @@
                             <outputDirectory>${project.build.outputDirectory}/META-INF/resources/apishow</outputDirectory>
                             <resources>
                                 <resource>
-                                    <directory>${maven.multiModuleProjectDirectory}/frontend/dist</directory>
+                                    <directory>${maven.multiModuleProjectDirectory}/../frontend/dist</directory>
                                 </resource>
                             </resources>
                         </configuration>
                     </execution>
                 </executions>
             </plugin>
-            <!-- 前端产物缺失时直接失败，避免发布空界面 jar -->
+            <!-- Fails when the frontend output is missing so no empty UI jar is published -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-enforcer-plugin</artifactId>
-                <version>3.5.0</version>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
                 <executions>
                     <execution>
                         <id>require-frontend-dist</id>
                         <phase>validate</phase>
-                        <goals>
-                            <goal>enforce</goal>
-                        </goals>
+                        <goals><goal>run</goal></goals>
                         <configuration>
-                            <rules>
-                                <requireFilesExist>
-                                    <files>
-                                        <file>${maven.multiModuleProjectDirectory}/frontend/dist/index.html</file>
-                                    </files>
-                                    <message>前端产物缺失：请先在仓库根执行 pnpm --dir frontend install &amp;&amp; pnpm --dir frontend build</message>
-                                </requireFilesExist>
-                            </rules>
+                            <target>
+                                <available file="${maven.multiModuleProjectDirectory}/../frontend/dist/index.html" property="apishow.frontend.present"/>
+                                <fail unless="apishow.frontend.present" message="Frontend output missing: run pnpm install and pnpm build in frontend"/>
+                            </target>
                         </configuration>
                     </execution>
                 </executions>

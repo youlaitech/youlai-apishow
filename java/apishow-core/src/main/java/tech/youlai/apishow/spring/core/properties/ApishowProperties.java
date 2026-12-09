@@ -4,9 +4,9 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * apishow 文档配置属性
+ * Apishow documentation properties.
  *
- * <p>在 application.yml 中通过 apishow 前缀配置：</p>
+ * <p>Configure under the {@code apishow} prefix in application.yml:</p>
  * <pre>
  * apishow:
  *   enabled: true
@@ -21,17 +21,17 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class ApishowProperties {
 
     /**
-     * 文档入口默认路径，入口控制器的路径占位符与本类默认值共用此常量
+     * Default documentation entry path, shared by the controller mapping and this class
      */
     public static final String DEFAULT_PATH = "/doc.html";
 
     /**
-     * 是否启用文档 UI，默认 true
+     * Whether the documentation UI is enabled, default true
      */
     private boolean enabled = true;
 
     /**
-     * 文档页面访问路径，默认 /doc.html
+     * Documentation entry path, default /doc.html
      */
     private String path = DEFAULT_PATH;
 }

@@ -1,7 +1,7 @@
-Third-party notices for apishow-spring
+Third-party notices for apishow
 ================================
 
-The apishow-spring frontend bundle contains third-party components. Their license
+The apishow frontend bundle contains third-party components. Their license
 notices are reproduced below.
 
 MIT licensed components
@@ -23,6 +23,9 @@ MIT licensed components
 - axios (axios ^1.7.0)
   Copyright (c) 2014-present Matt Zabriskie & Collaborators
 
+- vue-i18n (vue-i18n ^11.4.27)
+  Copyright (c) 2020 kazuya kawaguchi
+
 - buffer (buffer ^6.0.3)
   Copyright (c) Feross Aboukhadijeh, and other contributors.
 
@@ -32,7 +35,7 @@ MIT licensed components
 - api.svg
   Source: vue3-element-admin
   Copyright (c) 2017-present PanJiaChen
-  Copyright (c) 2021-present 鏈夋潵寮€婧愮粍缁?
+  Copyright (c) 2021-present 有来开源组织
 
 MIT License text:
 

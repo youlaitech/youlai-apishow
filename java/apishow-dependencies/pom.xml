@@ -4,15 +4,15 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- BOM：使用方引入后无需声明版本号 -->
+    <!-- BOM: consumers omit module versions -->
     <groupId>tech.youlai</groupId>
     <artifactId>apishow-dependencies</artifactId>
     <version>0.4.1</version>
     <packaging>pom</packaging>
 
-    <name>apishow-dependencies</name>
-    <description>apishow 版本管理 BOM</description>
-    <!-- 本 POM 不继承父 POM，Central 要求的元数据需再声明一次 -->
+    <name>ApiShow Dependencies</name>
+    <description>Dependency management for ApiShow modules</description>
+    <!-- This POM has no parent, so Central metadata is declared here -->
     <url>https://github.com/youlaitech/youlai-apishow</url>
 
     <licenses>
@@ -39,8 +39,8 @@
         <tag>HEAD</tag>
     </scm>
 
-    <!-- 本模块不继承父 POM：父 POM 通过 import 引入本 BOM，再加 parent 会形成 reactor 循环；
-         发布插件在此单独声明，与父 POM 的版本保持一致 -->
+    <!-- No parent POM: importing this BOM from the parent would create a reactor cycle.
+         Publishing plugins are declared here with the same versions as the parent. -->
     <build>
         <plugins>
             <plugin>
@@ -70,7 +70,7 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- apishow 自身模块 -->
+            <!-- Apishow modules -->
             <dependency>
                 <groupId>tech.youlai</groupId>
                 <artifactId>apishow-core</artifactId>

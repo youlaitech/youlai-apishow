@@ -14,15 +14,15 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import java.time.Duration;
 
 /**
- * apishow 单体应用自动配置类
+ * Auto-configuration for single-application documentation.
  *
- * <p>当应用引入 {@code apishow-spring-boot-starter} 后，此配置自动生效：</p>
+ * <p>When {@code apishow-spring-boot-starter} is on the classpath:</p>
  * <ul>
- *   <li>注册前端静态资源处理器 — 将 /apishow/** 映射到 META-INF/resources/apishow/</li>
- *   <li>注册 {@link DocEntryController} — 访问 /doc.html 时返回前端页面</li>
+ *   <li>registers {@code /apishow/**} from {@code META-INF/resources/apishow/}</li>
+ *   <li>registers {@link DocEntryController} for the {@code /doc.html} entry</li>
  * </ul>
  *
- * <p>可通过 {@code apishow.enabled=false} 关闭整个文档 UI。</p>
+ * <p>Set {@code apishow.enabled=false} to disable the UI.</p>
  *
  * @author youlai
  * @since 0.4.0
@@ -33,18 +33,15 @@ import java.time.Duration;
 @EnableConfigurationProperties(ApishowProperties.class)
 public class ApishowAutoConfiguration implements WebMvcConfigurer {
 
-    /**
-     * 前端静态资源在 jar 包中的路径前缀
-     */
     private static final String RESOURCE_LOCATION = "classpath:/META-INF/resources/apishow/";
 
     /**
-     * 注册静态资源处理器
+     * Registers static resource handlers.
      *
-     * <p>显式注册 /apishow/** 映射，宿主关闭默认静态资源映射
-     * （spring.web.resources.add-mappings=false）时文档仍可访问。</p>
+     * <p>The explicit {@code /apishow/**} mapping keeps the UI available when the host disables
+     * default static resource mappings ({@code spring.web.resources.add-mappings=false}).</p>
      *
-     * <p>assets 下的文件名带内容 hash，可长期缓存；入口 HTML 不缓存，发版后立即生效。</p>
+     * <p>Hashed assets under {@code assets/} are cacheable long term; the entry HTML is not cached.</p>
      */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
@@ -57,9 +54,7 @@ public class ApishowAutoConfiguration implements WebMvcConfigurer {
     }
 
     /**
-     * 文档入口控制器
-     *
-     * <p>访问 apishow.path（默认 /doc.html）时返回前端页面。</p>
+     * Registers the documentation entry controller at {@code apishow.path} (default {@code /doc.html}).
      */
     @Bean
     public DocEntryController docEntryController() {

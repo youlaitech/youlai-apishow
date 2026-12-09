@@ -20,17 +20,16 @@ import org.springframework.web.reactive.function.client.WebClient;
 import java.time.Duration;
 
 /**
- * apishow 网关聚合自动配置类
+ * Auto-configuration for gateway documentation aggregation.
  *
- * <p>当 Spring Cloud Gateway 应用引入此 starter 后，自动配置：</p>
+ * <p>When {@code apishow-gateway-spring-boot-starter} is added to a Spring Cloud Gateway app:</p>
  * <ul>
- *   <li>前端静态资源处理器 — /apishow/** 映射到 META-INF/resources/apishow/</li>
- *   <li>文档入口 — /doc.html 返回前端页面</li>
- *   <li>网关文档聚合控制器 — 提供服务列表、单服务文档、聚合文档端点</li>
+ *   <li>registers {@code /apishow/**} from {@code META-INF/resources/apishow/}</li>
+ *   <li>registers the {@code /doc.html} entry</li>
+ *   <li>registers the service list, per-service document and aggregate endpoints</li>
  * </ul>
  *
- * <p>前提条件：classpath 中存在 Spring Cloud Gateway 的 RouteLocator（仅网关应用激活，
- * 普通 WebFlux 应用不会注册这些端点）。</p>
+ * <p>The {@code RouteLocator} condition limits these endpoints to gateway applications.</p>
  *
  * @author youlai
  * @since 0.4.0
@@ -42,15 +41,12 @@ import java.time.Duration;
 @EnableConfigurationProperties({ApishowProperties.class, ApishowGatewayProperties.class})
 public class ApishowGatewayAutoConfiguration implements WebFluxConfigurer {
 
-    /**
-     * 前端静态资源在 jar 包中的路径前缀
-     */
     private static final String RESOURCE_LOCATION = "classpath:/META-INF/resources/apishow/";
 
     /**
-     * 注册 WebFlux 静态资源处理器
+     * Registers WebFlux static resource handlers.
      *
-     * <p>assets 下的文件名带内容 hash，可长期缓存；入口 HTML 不缓存，发版后立即生效。</p>
+     * <p>Hashed assets under {@code assets/} are cacheable long term; the entry HTML is not cached.</p>
      */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
@@ -63,9 +59,7 @@ public class ApishowGatewayAutoConfiguration implements WebFluxConfigurer {
     }
 
     /**
-     * 文档入口控制器
-     *
-     * <p>访问 apishow.path（默认 /doc.html）时返回前端页面。</p>
+     * Registers the documentation entry controller at {@code apishow.path} (default {@code /doc.html}).
      */
     @Bean
     public GatewayDocEntryController gatewayDocEntryController(
@@ -74,9 +68,7 @@ public class ApishowGatewayAutoConfiguration implements WebFluxConfigurer {
     }
 
     /**
-     * 网关文档聚合控制器
-     *
-     * <p>提供 /v3/api-docs/swagger-config、/v3/api-docs/{service}、/v3/api-docs/aggregate 端点</p>
+     * Registers the aggregation endpoints: swagger-config, per-service document and aggregate document.
      */
     @Bean
     public GatewayDocController gatewayDocController(ApishowGatewayProperties properties, WebClient.Builder apishowWebClientBuilder) {
@@ -84,10 +76,9 @@ public class ApishowGatewayAutoConfiguration implements WebFluxConfigurer {
     }
 
     /**
-     * 文档聚合专用的负载均衡 WebClient 构建器
+     * Load-balanced WebClient builder for document aggregation.
      *
-     * <p>聚合时通过 lb://service-name 从注册中心拉取各服务文档，
-     * 需要宿主网关引入 spring-cloud-starter-loadbalancer 才能解析服务名。</p>
+     * <p>{@code lb://service-name} resolution requires spring-cloud-starter-loadbalancer on the host.</p>
      */
     @Bean("apishowWebClientBuilder")
     @LoadBalanced

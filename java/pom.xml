@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd"
+         child.project.url.inherit.append.path="false">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- 父项目：统一管理子模块构建和发布配置 -->
+    <!-- Parent POM: module build and publishing configuration -->
     <groupId>tech.youlai</groupId>
     <artifactId>apishow-parent</artifactId>
     <version>0.4.1</version>
     <packaging>pom</packaging>
 
-    <name>apishow-parent</name>
-    <description>OpenAPI 3 接口文档 UI — knife4j 替代方案，基于 SpringDoc + Vue3 自建</description>
+    <name>ApiShow</name>
+    <description>OpenAPI 3 documentation UI for Spring Boot applications</description>
     <url>https://github.com/youlaitech/youlai-apishow</url>
 
     <licenses>
@@ -31,7 +32,9 @@
         </developer>
     </developers>
 
-    <scm>
+    <scm child.scm.connection.inherit.append.path="false"
+         child.scm.developerConnection.inherit.append.path="false"
+         child.scm.url.inherit.append.path="false">
         <url>https://github.com/youlaitech/youlai-apishow</url>
         <connection>scm:git:https://github.com/youlaitech/youlai-apishow.git</connection>
         <developerConnection>scm:git:ssh://git@github.com/youlaitech/youlai-apishow.git</developerConnection>
@@ -39,13 +42,13 @@
     </scm>
 
     <modules>
-        <module>java/apishow-dependencies</module>
-        <module>java/apishow-core</module>
-        <module>java/apishow-spring-boot-starter</module>
-        <module>java/apishow-gateway-spring-boot-starter</module>
+        <module>apishow-dependencies</module>
+        <module>apishow-core</module>
+        <module>apishow-spring-boot-starter</module>
+        <module>apishow-gateway-spring-boot-starter</module>
     </modules>
 
-    <!-- 子模块依赖版本统一由 BOM 解析 -->
+    <!-- Module versions are resolved by the BOM -->
     <dependencyManagement>
         <dependencies>
             <dependency>
@@ -55,7 +58,7 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- SpringDoc：仅用于本项目模块构建，不放进面向使用方的 BOM -->
+            <!-- SpringDoc is used for module builds only, not exported in the BOM -->
             <dependency>
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -70,8 +73,7 @@
     </dependencyManagement>
 
     <properties>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <spring-boot.version>4.0.5</spring-boot.version>
@@ -86,7 +88,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
             </plugin>
-            <!-- 源码包 -->
+            <!-- Sources jar -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
@@ -98,7 +100,7 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- Javadoc 包 -->
+            <!-- Javadoc jar -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-javadoc-plugin</artifactId>
@@ -114,7 +116,7 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- Central Portal 发布 -->
+            <!-- Central Portal publishing -->
             <plugin>
                 <groupId>org.sonatype.central</groupId>
                 <artifactId>central-publishing-maven-plugin</artifactId>
@@ -125,7 +127,7 @@
                     <autoPublish>false</autoPublish>
                 </configuration>
             </plugin>
-            <!-- GPG 签名 -->
+            <!-- GPG signatures -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-gpg-plugin</artifactId>
