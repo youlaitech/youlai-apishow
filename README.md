@@ -6,11 +6,21 @@
 
 **English** | [简体中文](./README.zh-CN.md)
 
-Modern OpenAPI 3 documentation UI. One frontend, multiple runtimes — grouped navigation, schema rendering, live debugging, and export.
+OpenAPI 3 documentation UI for Spring Boot and Node.js. It renders the OpenAPI document an application already produces; it does not generate documents or define the protocol.
 
-[Documentation](https://www.youlai.tech/docs/ecosystem/apishow/) · [Live Demo](https://api.youlai.tech/doc.html)
+[Documentation](https://www.youlai.tech/docs/ecosystem/apishow/) · [Live demo](https://api.youlai.tech/doc.html) · [Issues](https://github.com/youlaitech/youlai-apishow/issues) · [Security](./SECURITY.md)
 
-## Spring Boot
+## Runtimes
+
+| Runtime | Artifact | Registry | Docs |
+| --- | --- | --- | --- |
+| Spring Boot (WebMvc) | `tech.youlai:apishow-spring-boot-starter` | Maven Central | [java/README.md](./java/README.md) |
+| Spring Cloud Gateway (WebFlux) | `tech.youlai:apishow-gateway-spring-boot-starter` | Maven Central | [java/README.md](./java/README.md#gateway-aggregation) |
+| Node.js (Express, NestJS, Fastify, plain `http`) | `@apishow/apishow` | npm | [node/README.md](./node/README.md) |
+
+## Quick start
+
+Spring Boot — add the starter, then open `http://localhost:8080/doc.html`:
 
 ```xml
 <dependency>
@@ -20,31 +30,53 @@ Modern OpenAPI 3 documentation UI. One frontend, multiple runtimes — grouped n
 </dependency>
 ```
 
-Requires Java 17+, Spring Boot 4.x, springdoc-openapi 3.x. Open `http://localhost:8080/doc.html` — no further configuration. Gateway aggregation: use `apishow-gateway-spring-boot-starter`.
-
-## Node.js
+Node.js — mount the middleware, or serve a document file with the CLI:
 
 ```bash
 npm install @apishow/apishow
+npx @apishow/apishow --spec ./openapi.json
 ```
 
-```js
-import { apishow } from "@apishow/apishow";
-app.use(apishow({ document: openApiDocument, upstream: "http://127.0.0.1:8080" }));
+## Features
+
+- Grouped navigation — tags with `x-group` sub-groups, keyword search (`/` focuses the search box)
+- Schema view — parameter tables, request bodies and responses; local `$ref`, `allOf`, `oneOf` / `anyOf`, circular references
+- Live debugging — requests are sent from the page origin; auth values, global headers, base URL and request history stay in the browser
+- Request code — cURL, PowerShell, JavaScript, TypeScript, Java, Python, Go, PHP, HTTP
+- Export — selected tags or endpoints to Markdown or Word; raw OpenAPI JSON view, copy and download
+- Theme — light and dark, persisted together with the collapsed group state
+- Language — Chinese and English UI, including Element Plus components; the choice is saved in the browser
+
+## OpenAPI support
+
+| Version | Behavior |
+| --- | --- |
+| `3.0.x` / `3.1.x` | Parsed; `$ref` inlined, circular references kept as `$ref` |
+| `3.2.x` | Rendered with 3.1 semantics; 3.2-only fields are not interpreted |
+| `2.0` (Swagger) | Rejected |
+
+Two `x-` extensions are read for ecosystem compatibility: `x-order` (display order, smaller first) and `x-group` (sub-group for three-level navigation). Swagger UI parameters such as `tagsSorter` and `operationsSorter` are not read.
+
+## Repository layout
+
 ```
-
-CLI and all options: [node/README.md](./node/README.md).
-
-## Repository
-
-```
-frontend/   Shared UI (Vue 3 + Vite)
+frontend/   Vue 3 + Vite sources; every runtime packages frontend/dist
 java/       Maven modules — tech.youlai:apishow-*
-node/       npm package @apishow/apishow
+node/       npm package — @apishow/apishow
 ```
 
-Build the frontend first (`cd frontend && pnpm install && pnpm build`), then `mvn clean verify`. Each runtime is published independently.
+## Build from source
+
+Requires Node.js 22+, pnpm, JDK 17+ and Maven 3.9+.
+
+```bash
+cd frontend && pnpm install && pnpm test && pnpm build
+cd ../java && mvn clean verify
+cd ../node && npm install && npm run build && npm test
+```
+
+The Java build fails when `frontend/dist` is missing. Publishing is documented per runtime: [Maven Central](./java/README.md#building-and-publishing), [npm](./node/README.md#publishing).
 
 ## License
 
-[Apache-2.0](./LICENSE)
+[Apache-2.0](./LICENSE) · third-party components in [NOTICE](./NOTICE) and [THIRD-PARTY-NOTICES](./THIRD-PARTY-NOTICES)
