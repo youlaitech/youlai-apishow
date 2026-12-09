@@ -43,7 +43,9 @@ describe("generateCode", () => {
 
   it("JavaScript：JSON body 内嵌为对象字面量", () => {
     const code = generateCode("javascript", base);
-    expect(code).toContain('body: JSON.stringify({\n    "name": "Tom\'s \\"quote\\"",\n    "enabled": true,\n    "tags": []\n  }),');
+    expect(code).toContain(
+      'body: JSON.stringify({\n    "name": "Tom\'s \\"quote\\"",\n    "enabled": true,\n    "tags": []\n  }),'
+    );
   });
 
   it("Python：JSON 字面量转 True/None，非 JSON 走 data=", () => {

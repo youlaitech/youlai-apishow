@@ -6,8 +6,9 @@
  * 供下次打开沿用
  */
 import { computed, ref, watch } from "vue";
-import { CODE_LANGS, generateCode, isCodeLang, type CodeLang } from "../utils/codegen";
-import { copyWithFeedback as copyText } from "../utils/copy";
+import { useI18n } from "vue-i18n";
+import { CODE_LANGS, generateCode, isCodeLang, type CodeLang } from "@/utils/codegen";
+import { copyWithFeedback as copyText } from "@/utils/copy";
 
 const props = withDefaults(
   defineProps<{
@@ -22,10 +23,12 @@ const props = withDefaults(
   }>(),
   {
     body: undefined,
-    copyTip: "请求代码已复制",
+    copyTip: undefined,
     isFill: false,
   }
 );
+
+const { t } = useI18n();
 
 // 语言选择存 localStorage，旧键只用于保留用户此前选过的语言
 const LANG_KEY = "apishow-code-lang-v2";
@@ -66,7 +69,7 @@ const code = computed(() =>
 <template>
   <div class="rcp" :class="{ 'is-fill': isFill }">
     <div class="rcp-bar">
-      <div class="as-tabs" role="tablist" aria-label="请求代码语言">
+      <div class="as-tabs" role="tablist" :aria-label="t('code.langAria')">
         <button
           v-for="item in CODE_LANGS"
           :key="item.value"
@@ -80,8 +83,8 @@ const code = computed(() =>
           {{ item.label }}
         </button>
       </div>
-      <button type="button" class="tool-btn rcp-copy" @click="copyText(code, copyTip)">
-        <el-icon><CopyDocument /></el-icon>复制
+      <button type="button" class="tool-btn rcp-copy" @click="copyText(code, copyTip || t('code.copied'))">
+        <el-icon><CopyDocument /></el-icon>{{ t("common.copy") }}
       </button>
     </div>
     <pre class="rcp-code">{{ code }}</pre>
@@ -89,21 +92,71 @@ const code = computed(() =>
 </template>
 
 <style scoped>
-.rcp { display: flex; flex-direction: column; min-width: 0; }
-.rcp.is-fill { flex: 1; min-height: 0; }
+.rcp {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rcp.is-fill {
+  flex: 1;
+  min-height: 0;
+}
 
 /* 页签行：左侧语言横向滚动，右侧复制固定 */
-.rcp-bar { display: flex; align-items: stretch; flex-shrink: 0; padding: 0 12px; border-bottom: 1px solid var(--as-border-soft); }
-.rcp-bar .as-tabs { flex: 1; min-width: 0; }
-.rcp-copy { align-self: center; flex-shrink: 0; margin-left: 8px; }
-.tool-btn { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; font-size: var(--as-fs-aux); font-weight: 500; color: var(--as-text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; transition: color var(--as-duration), background var(--as-duration); }
-.tool-btn:hover { color: var(--as-primary); background: var(--as-hover); }
+.rcp-bar {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--as-border-soft);
+}
+.rcp-bar .as-tabs {
+  flex: 1;
+  min-width: 0;
+}
+.rcp-copy {
+  align-self: center;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  font-size: var(--as-fs-aux);
+  font-weight: 500;
+  color: var(--as-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    color var(--as-duration),
+    background var(--as-duration);
+}
+.tool-btn:hover {
+  color: var(--as-primary);
+  background: var(--as-hover);
+}
 
 .rcp-code {
-  margin: 0; padding: 14px 16px; background: var(--as-bg-code);
-  font-family: var(--as-font-mono); font-size: var(--as-fs-aux); line-height: 1.7; color: var(--as-text);
-  white-space: pre-wrap; word-break: break-all;
-  max-height: 420px; overflow: auto;
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--as-bg-code);
+  font-family: var(--as-font-mono);
+  font-size: var(--as-fs-aux);
+  line-height: 1.7;
+  color: var(--as-text);
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 420px;
+  overflow: auto;
 }
-.rcp.is-fill .rcp-code { flex: 1; min-height: 0; max-height: none; }
+.rcp.is-fill .rcp-code {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
 </style>

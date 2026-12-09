@@ -1,5 +1,5 @@
-import type { OpenAPIDocument, Schema } from "../types/openapi";
-import { resolveRef } from "../api/openapi";
+import type { OpenAPIDocument, Schema } from "@/types/openapi";
+import { resolveRef } from "@/utils/schema";
 
 /** 请求体当前层级字段名 → 字段说明；仅用于视图展示，不进入 JSON 文档 */
 export type SchemaCommentMap = Record<string, string>;

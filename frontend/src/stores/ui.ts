@@ -7,8 +7,11 @@
 import { ref, watch } from "vue";
 import { getScopedItem, setScopedItem, removeScopedItem } from "./scope";
 
+export type Language = "zh-CN" | "en";
+
 const THEME_KEY = "apishow-theme";
 const BASEURL_KEY = "apishow-base-url";
+const LANGUAGE_KEY = "apishow-language";
 
 function loadTheme(): "light" | "dark" {
   try {
@@ -21,6 +24,27 @@ function loadTheme(): "light" | "dark" {
     return "dark";
   }
   return "light";
+}
+
+function loadLanguage(): Language {
+  try {
+    const saved = localStorage.getItem(LANGUAGE_KEY);
+    if (saved === "zh-CN" || saved === "en") return saved;
+  } catch {
+    // ignore
+  }
+  return "zh-CN";
+}
+
+export const language = ref<Language>(loadLanguage());
+
+export function setLanguage(value: Language) {
+  language.value = value;
+}
+
+export function applyLanguage() {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = language.value;
 }
 
 export const theme = ref<"light" | "dark">(loadTheme());
@@ -43,6 +67,15 @@ watch(theme, (val) => {
   applyTheme();
 });
 
+watch(language, (val) => {
+  try {
+    localStorage.setItem(LANGUAGE_KEY, val);
+  } catch {
+    // ignore
+  }
+  applyLanguage();
+});
+
 function loadBaseUrl(): string {
   return getScopedItem(BASEURL_KEY) || "";
 }
@@ -57,6 +90,6 @@ export function setGlobalBaseUrl(value: string) {
 }
 
 /** 网关切换服务后读取该服务的 Base URL。 */
-export function setBaseUrlScope() {
+export function reloadBaseUrl() {
   globalBaseUrl.value = loadBaseUrl();
 }

@@ -2,7 +2,7 @@
 /**
  * 导出图标：渲染本地 SVG，颜色跟随 currentColor
  */
-import icon from "../assets/icons/export.svg?raw";
+import icon from "@/assets/icons/export.svg?raw";
 
 withDefaults(defineProps<{ size?: string }>(), { size: "1em" });
 </script>

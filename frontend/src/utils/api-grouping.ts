@@ -1,4 +1,4 @@
-import type { OpenAPIDocument, Operation } from "../types/openapi";
+import type { OpenAPIDocument, Operation } from "@/types/openapi";
 /** OpenAPI Path Item 上可能出现的 HTTP 方法键 */
 export const HTTP_METHODS = ["get", "post", "put", "delete", "patch", "options", "head"] as const;
 
@@ -181,7 +181,9 @@ export function buildApiGroups(doc: OpenAPIDocument | null | undefined, keyword 
       entries: buildEntries(sorted, (api) => tagSubgroups.get(api) || ""),
     });
   }
-  groups.sort((a, b) => compareOrder(tagOrders.get(a.tag), tagOrders.get(b.tag)) || a.tag.localeCompare(b.tag, "zh-CN"));
+  groups.sort(
+    (a, b) => compareOrder(tagOrders.get(a.tag), tagOrders.get(b.tag)) || a.tag.localeCompare(b.tag, "zh-CN")
+  );
 
   const kw = keyword.trim().toLowerCase();
   if (!kw) return groups;

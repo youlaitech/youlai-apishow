@@ -1,24 +1,21 @@
 import type { ExportApi, ExportDocument, ExportField, ExportGroup } from "./export-model";
+import { t } from "@/lang";
 
 function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function fieldTable(fields: ExportField[], withExample = false): string {
   if (!fields.length) return "";
   const head = withExample
-    ? "<tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th><th>示例</th></tr>"
-    : "<tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr>";
+    ? `<tr><th>${t("doc.field")}</th><th>${t("doc.type")}</th><th>${t("common.required")}</th><th>${t("doc.description")}</th><th>${t("common.example")}</th></tr>`
+    : `<tr><th>${t("doc.field")}</th><th>${t("doc.type")}</th><th>${t("common.required")}</th><th>${t("doc.description")}</th></tr>`;
   const rows = fields
     .map((f) => {
       const cells = [
         `<td><code>${escapeHtml(f.name)}</code></td>`,
         `<td>${escapeHtml(f.type)}</td>`,
-        `<td>${f.required ? "是" : "否"}</td>`,
+        `<td>${f.required ? t("doc.yes") : t("doc.no")}</td>`,
         `<td>${escapeHtml(f.description) || "-"}</td>`,
       ];
       if (withExample) cells.push(`<td>${escapeHtml(f.example) || "-"}</td>`);
@@ -30,10 +27,12 @@ function fieldTable(fields: ExportField[], withExample = false): string {
 
 function renderApi(api: ExportApi): string {
   const parts: string[] = [];
-  const title = api.deprecated ? `${escapeHtml(api.summary)}（已废弃）` : escapeHtml(api.summary);
+  const title = api.deprecated
+    ? t("doc.deprecatedTitle", { summary: escapeHtml(api.summary) })
+    : escapeHtml(api.summary);
   parts.push(`<h3>${title}</h3>`);
   parts.push(`<p class="signature"><span class="method">${api.method}</span> ${escapeHtml(api.path)}</p>`);
-  parts.push(`<p class="meta">完整地址：${escapeHtml(api.url)}</p>`);
+  parts.push(`<p class="meta">${t("doc.fullUrl", { url: escapeHtml(api.url) })}</p>`);
   if (api.description) parts.push(`<p>${escapeHtml(api.description)}</p>`);
 
   for (const group of api.params) {
@@ -42,21 +41,21 @@ function renderApi(api: ExportApi): string {
   }
 
   if (api.body) {
-    parts.push("<h4>请求体</h4>");
-    parts.push(`<p class="meta">内容类型：${escapeHtml(api.body.contentType)}</p>`);
+    parts.push(`<h4>${t("doc.requestBody")}</h4>`);
+    parts.push(`<p class="meta">${t("doc.contentType", { type: escapeHtml(api.body.contentType) })}</p>`);
     parts.push(fieldTable(api.body.fields));
     if (api.body.example) parts.push(`<pre>${escapeHtml(api.body.example)}</pre>`);
   }
 
   if (api.responses.length) {
-    parts.push("<h4>响应</h4>");
+    parts.push(`<h4>${t("doc.response")}</h4>`);
     const rows = api.responses
       .map((r) => `<tr><td>${escapeHtml(r.code)}</td><td>${escapeHtml(r.description) || "-"}</td></tr>`)
       .join("");
-    parts.push(`<table><tr><th>状态码</th><th>说明</th></tr>${rows}</table>`);
+    parts.push(`<table><tr><th>${t("doc.statusCode")}</th><th>${t("doc.description")}</th></tr>${rows}</table>`);
     for (const resp of api.responses) {
       if (!resp.fields.length && !resp.example) continue;
-      parts.push(`<h5>${escapeHtml(resp.code)} 响应</h5>`);
+      parts.push(`<h5>${t("doc.codeResponse", { code: escapeHtml(resp.code) })}</h5>`);
       parts.push(fieldTable(resp.fields));
       if (resp.example) parts.push(`<pre>${escapeHtml(resp.example)}</pre>`);
     }
@@ -83,11 +82,13 @@ function renderToc(doc: ExportDocument): string {
     for (const section of group.sections) {
       if (section.title) items.push(`<li class="toc-l2">${escapeHtml(section.title)}</li>`);
       for (const api of section.apis) {
-        items.push(`<li class="toc-l3">${escapeHtml(`${api.summary}（${api.method} ${api.path}）`)}</li>`);
+        items.push(
+          `<li class="toc-l3">${escapeHtml(t("doc.tocEntry", { summary: api.summary, method: api.method, path: api.path }))}</li>`
+        );
       }
     }
   }
-  return `<h2>目录</h2><ul class="toc">${items.join("")}</ul>`;
+  return `<h2>${t("doc.toc")}</h2><ul class="toc">${items.join("")}</ul>`;
 }
 
 const STYLE = `
@@ -126,10 +127,10 @@ const STYLE = `
 export function renderWordHtml(doc: ExportDocument): string {
   const cover: string[] = ['<div class="cover">'];
   cover.push(`<h1>${escapeHtml(doc.title)}</h1>`);
-  if (doc.version) cover.push(`<p class="subtitle">版本 ${escapeHtml(doc.version)}</p>`);
-  if (doc.baseUrl) cover.push(`<p class="meta-line">环境地址：${escapeHtml(doc.baseUrl)}</p>`);
-  cover.push(`<p class="meta-line">接口总数：${doc.apiCount} 个</p>`);
-  cover.push(`<p class="meta-line">生成时间：${escapeHtml(doc.generatedAt)}</p>`);
+  if (doc.version) cover.push(`<p class="subtitle">${t("doc.version", { version: escapeHtml(doc.version) })}</p>`);
+  if (doc.baseUrl) cover.push(`<p class="meta-line">${t("doc.baseUrl", { url: escapeHtml(doc.baseUrl) })}</p>`);
+  cover.push(`<p class="meta-line">${t("doc.apiCount", { count: doc.apiCount })}</p>`);
+  cover.push(`<p class="meta-line">${t("doc.generatedAt", { time: escapeHtml(doc.generatedAt) })}</p>`);
   cover.push("</div>");
   const body = doc.groups.map((group) => renderGroup(group)).join("\n");
   return `<!DOCTYPE html>

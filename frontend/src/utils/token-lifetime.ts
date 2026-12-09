@@ -1,3 +1,5 @@
+import { t } from "@/lang";
+
 export type TokenLifetimeStatus = "valid" | "expiring" | "expired" | "unknown";
 
 export interface TokenLifetime {
@@ -10,19 +12,19 @@ export interface TokenLifetime {
 export function getTokenLifetime(value: string, now = Date.now()): TokenLifetime {
   const token = value.trim().replace(/^Bearer\s+/i, "");
   const parts = token.split(".");
-  if (parts.length !== 3) return { status: "unknown", expiresAt: null, text: "无法确认有效期" };
+  if (parts.length !== 3) return { status: "unknown", expiresAt: null, text: t("token.unknownLifetime") };
   try {
     const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
     const payload = JSON.parse(decodeBase64Utf8(base64)) as { exp?: unknown };
     if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp) || payload.exp <= 0) {
-      return { status: "unknown", expiresAt: null, text: "无法确认有效期" };
+      return { status: "unknown", expiresAt: null, text: t("token.unknownLifetime") };
     }
     const expiresAt = payload.exp * 1000;
-    if (expiresAt <= now) return { status: "expired", expiresAt, text: "已过期，请重新获取" };
-    if (expiresAt - now <= 5 * 60 * 1000) return { status: "expiring", expiresAt, text: "即将过期，建议重新获取" };
-    return { status: "valid", expiresAt, text: `有效期至 ${formatLocalTime(expiresAt)}` };
+    if (expiresAt <= now) return { status: "expired", expiresAt, text: t("token.expiredLifetime") };
+    if (expiresAt - now <= 5 * 60 * 1000) return { status: "expiring", expiresAt, text: t("token.expiringLifetime") };
+    return { status: "valid", expiresAt, text: t("token.validUntil", { time: formatLocalTime(expiresAt) }) };
   } catch {
-    return { status: "unknown", expiresAt: null, text: "无法确认有效期" };
+    return { status: "unknown", expiresAt: null, text: t("token.unknownLifetime") };
   }
 }
 

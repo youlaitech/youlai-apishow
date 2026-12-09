@@ -70,8 +70,8 @@ function persist() {
   try {
     const target = rememberAuth.value ? localStorage : sessionStorage;
     const stale = rememberAuth.value ? sessionStorage : localStorage;
-    target.setItem(scopedStorageKeyFor(STORAGE_KEY), JSON.stringify(authValues.value));
-    stale.removeItem(scopedStorageKeyFor(STORAGE_KEY));
+    target.setItem(scopedStorageKey(STORAGE_KEY), JSON.stringify(authValues.value));
+    stale.removeItem(scopedStorageKey(STORAGE_KEY));
   } catch {
     // 存储不可用时只保留内存中的值
   }
@@ -103,13 +103,8 @@ export function setAuthValue(name: string, value: string) {
 }
 
 /** 切换当前文档服务，并加载该服务独立的凭据。 */
-export function setAuthScope() {
+export function reloadAuthValues() {
   authValues.value = load();
-}
-
-/** 当前作用域的实际存储键。 */
-function scopedStorageKeyFor(base: string): string {
-  return scopedStorageKey(base);
 }
 
 /**

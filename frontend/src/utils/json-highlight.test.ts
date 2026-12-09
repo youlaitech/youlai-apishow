@@ -37,6 +37,6 @@ describe("markSearchHits", () => {
     const html = '<span class="json-key" title="token">"name"</span>';
     const marked = markSearchHits(html, "token");
     expect(marked).toContain('title="token"');
-    expect(marked).not.toContain('<mark');
+    expect(marked).not.toContain("<mark");
   });
 });

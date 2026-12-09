@@ -4,8 +4,9 @@
  * 文档视图（示例 cURL）与调试抽屉（真实发送）共用同一套优先级与文案，
  * 保证两处展示与实际发送行为一致。
  */
-import type { OpenAPIDocument, Operation, SecurityScheme } from "../types/openapi";
-import { globalBaseUrl } from "../stores/ui";
+import type { OpenAPIDocument, SecurityScheme } from "@/types/openapi";
+import { globalBaseUrl } from "@/stores/ui";
+import { t } from "@/lang";
 
 /** 全局 Base URL 覆盖 → 文档 servers[0] → 开发兜底 → 当前站点 */
 export function resolveBaseUrl(doc: OpenAPIDocument): string {
@@ -14,12 +15,6 @@ export function resolveBaseUrl(doc: OpenAPIDocument): string {
   if (server && /^https?:\/\//i.test(server)) return server.replace(/\/$/, "");
   if (import.meta.env.DEV) return "http://localhost:8000";
   return window.location.origin;
-}
-
-/** 接口生效的安全方案名：operation.security 优先（[] 表示显式公开），回退文档级 security */
-export function securityNamesOf(operation: Operation, doc: OpenAPIDocument): string[] {
-  const req = operation.security !== undefined ? operation.security : doc.security || [];
-  return [...new Set(req.flatMap((r) => Object.keys(r)))];
 }
 
 /** 值需要按敏感输入展示（密码框）的方案：http/oauth2/openIdConnect 与 header 型 apiKey */
@@ -61,7 +56,8 @@ export function buildAuthHeaders(
       headers[scheme.name || name] = scheme.scheme?.toLowerCase() === "bearer" ? `Bearer ${bearerToken(raw)}` : raw;
     } else if (scheme.type === "http") {
       const mode = (scheme.scheme || "bearer").toLowerCase();
-      headers[scheme.name || "Authorization"] = mode === "basic" ? `Basic ${btoa(value)}` : `Bearer ${bearerToken(value)}`;
+      headers[scheme.name || "Authorization"] =
+        mode === "basic" ? `Basic ${btoa(value)}` : `Bearer ${bearerToken(value)}`;
     }
   }
   return headers;
@@ -83,19 +79,32 @@ export function buildAuthQuery(
 }
 
 const STATUS_TEXT: Record<number, string> = {
-  200: "OK", 201: "Created", 202: "Accepted", 204: "No Content",
-  301: "Moved Permanently", 302: "Found", 304: "Not Modified",
-  400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found",
-  405: "Method Not Allowed", 409: "Conflict", 422: "Unprocessable Entity", 429: "Too Many Requests",
-  500: "Internal Server Error", 502: "Bad Gateway", 503: "Service Unavailable",
+  200: "OK",
+  201: "Created",
+  202: "Accepted",
+  204: "No Content",
+  301: "Moved Permanently",
+  302: "Found",
+  304: "Not Modified",
+  400: "Bad Request",
+  401: "Unauthorized",
+  403: "Forbidden",
+  404: "Not Found",
+  405: "Method Not Allowed",
+  409: "Conflict",
+  422: "Unprocessable Entity",
+  429: "Too Many Requests",
+  500: "Internal Server Error",
+  502: "Bad Gateway",
+  503: "Service Unavailable",
 };
 
 /** 0 表示网络层失败，null 表示尚未发送 */
 export function statusTextOf(status: number | null): string {
   if (status === null) return "";
-  if (status === 0) return "请求失败";
-  const t = STATUS_TEXT[status];
-  return `${status}${t ? " " + t : ""}`;
+  if (status === 0) return t("dd.send.failed");
+  const label = STATUS_TEXT[status];
+  return `${status}${label ? " " + label : ""}`;
 }
 
 export function statusTypeOf(status: number | null): "success" | "warning" | "danger" | "info" {

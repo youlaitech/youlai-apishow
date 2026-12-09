@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadTokenFetchConfig, saveTokenFetchConfig, type TokenFetchConfig } from "./tokenFetch";
+import { loadTokenFetchConfig, saveTokenFetchConfig, type TokenFetchConfig } from "./token-fetch";
 
 const storage = new Map<string, string>();
 Object.defineProperty(globalThis, "localStorage", {

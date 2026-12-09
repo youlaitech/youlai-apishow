@@ -1,11 +1,11 @@
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { resolve } from "path";
+import { fileURLToPath, URL } from "node:url";
 
 // monorepo 唯一前端：产物输出到 frontend/dist，
 // Java 侧由 maven-resources-plugin 拷贝进 apishow-core 的 META-INF/resources/apishow，
 // Node 侧由 node/scripts/sync-ui.mjs 取用，均不再各自持有源码。
-const outputDir = resolve(__dirname, "dist");
+const outputDir = fileURLToPath(new URL("./dist", import.meta.url));
 
 export default defineConfig({
   plugins: [vue()],
@@ -17,6 +17,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
       buffer: "buffer/",
     },
   },

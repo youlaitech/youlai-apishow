@@ -2,8 +2,8 @@
 /**
  * 导出格式图标：按类型渲染 Word 或 Markdown 的本地 SVG
  */
-import word from "../assets/icons/word.svg?raw";
-import markdown from "../assets/icons/markdown.svg?raw";
+import word from "@/assets/icons/word.svg?raw";
+import markdown from "@/assets/icons/markdown.svg?raw";
 
 defineProps<{ type: "word" | "markdown" }>();
 const sources = { word, markdown };

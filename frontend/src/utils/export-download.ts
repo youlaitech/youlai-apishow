@@ -23,5 +23,8 @@ export function downloadText(content: string, filename: string, mime: string) {
  * @param name 原始名称
  */
 export function safeFileName(name: string): string {
-  return name.replace(/[\\/:*?"<>|\s]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  return name
+    .replace(/[\\/:*?"<>|\s]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
 }

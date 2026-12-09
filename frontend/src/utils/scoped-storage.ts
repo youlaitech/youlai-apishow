@@ -25,12 +25,7 @@ export function removeScoped(store: ScopeStore, prefix: string, scope: string): 
  * 首次进入网关模式时将现有单服务配置迁移到首个服务。
  * 已存在目标配置则不覆盖；其他服务不复用此凭据或 Base URL。
  */
-export function adoptLegacyScope(
-  store: ScopeStore,
-  prefix: string,
-  scope: string,
-  legacyKey: string
-): void {
+export function adoptLegacyScope(store: ScopeStore, prefix: string, scope: string, legacyKey: string): void {
   if (readScoped(store, prefix, scope) !== null) return;
   const legacy = store.getItem(legacyKey);
   if (legacy !== null) writeScoped(store, prefix, scope, legacy);

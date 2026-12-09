@@ -1,15 +1,16 @@
 <script setup lang="ts">
 // 导出范围由打开入口决定，格式可选 Markdown 或 Word
 import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
 import { Download } from "@element-plus/icons-vue";
 import FormatIcon from "./FormatIcon.vue";
-import type { OpenAPIDocument } from "../types/openapi";
-import type { ApiGroup } from "../utils/api-grouping";
-import { apiKey, buildExportDocument, type ExportScope } from "../utils/export-model";
-import { renderMarkdown } from "../utils/export-markdown";
-import { renderWordHtml } from "../utils/export-word";
-import { downloadText, safeFileName } from "../utils/export-download";
+import type { OpenAPIDocument } from "@/types/openapi";
+import type { ApiGroup } from "@/utils/api-grouping";
+import { apiKey, buildExportDocument, type ExportScope } from "@/utils/export-model";
+import { renderMarkdown } from "@/utils/export-markdown";
+import { renderWordHtml } from "@/utils/export-word";
+import { downloadText, safeFileName } from "@/utils/export-download";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -22,6 +23,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: "update:modelValue", value: boolean): void;
 }>();
+
+const { t } = useI18n();
 
 const format = ref<"word" | "markdown">("word");
 
@@ -107,28 +110,23 @@ function doExport() {
   } else {
     downloadText(renderWordHtml(model), `${name}.doc`, "application/msword");
   }
-  ElMessage.success(`已导出 ${model.apiCount} 个接口`);
+  ElMessage.success(t("export.exported", { count: model.apiCount }, model.apiCount));
   visible.value = false;
 }
 </script>
 
 <template>
-  <el-dialog v-model="visible" title="导出接口文档" width="760px" class="export-dialog">
+  <el-dialog v-model="visible" :title="t('app.export.tip')" width="760px" class="export-dialog">
     <div v-if="summary" class="export-body">
       <!-- 导出类型：横排大卡片 -->
       <section class="type-section">
-        <h3 class="section-title">导出类型</h3>
+        <h3 class="section-title">{{ t("export.typeTitle") }}</h3>
         <div class="format-row">
-          <button
-            type="button"
-            class="format-card"
-            :class="{ active: format === 'word' }"
-            @click="format = 'word'"
-          >
+          <button type="button" class="format-card" :class="{ active: format === 'word' }" @click="format = 'word'">
             <span class="format-ico"><FormatIcon type="word" /></span>
             <span class="format-text">
-              <span class="format-name">Word 文档</span>
-              <span class="format-desc">含封面与目录，适合对外交付</span>
+              <span class="format-name">{{ t("export.wordTitle") }}</span>
+              <span class="format-desc">{{ t("export.wordDesc") }}</span>
             </span>
           </button>
           <button
@@ -140,23 +138,25 @@ function doExport() {
             <span class="format-ico"><FormatIcon type="markdown" /></span>
             <span class="format-text">
               <span class="format-name">Markdown</span>
-              <span class="format-desc">纯文本，可导入文档平台</span>
+              <span class="format-desc">{{ t("export.markdownDesc") }}</span>
             </span>
           </button>
         </div>
-        <p class="type-tip">Word 导出为 .doc 格式，Word 与 WPS 均可打开；目录为静态文本，不随页码更新。</p>
+        <p class="type-tip">{{ t("export.wordTip") }}</p>
       </section>
 
       <!-- 接口选择：整宽 -->
       <section class="apis-section">
         <div class="apis-head">
           <h3 class="section-title">
-            选择接口
-            <span class="apis-count">已选 <b>{{ selectedKeys.length }}</b> / {{ totalApiCount }}</span>
+            {{ t("export.selectTitle") }}
+            <span class="apis-count">{{
+              t("export.selectedCount", { count: selectedKeys.length, total: totalApiCount })
+            }}</span>
           </h3>
           <div class="apis-actions">
-            <el-button size="small" @click="selectAll">全选</el-button>
-            <el-button size="small" @click="clearAll">清空</el-button>
+            <el-button size="small" @click="selectAll">{{ t("export.selectAll") }}</el-button>
+            <el-button size="small" @click="clearAll">{{ t("export.clearSelection") }}</el-button>
           </div>
         </div>
         <div class="apis-list">
@@ -189,9 +189,9 @@ function doExport() {
 
     <template #footer>
       <div class="export-footer">
-        <el-button @click="visible = false">取消</el-button>
+        <el-button @click="visible = false">{{ t("common.cancel") }}</el-button>
         <el-button type="primary" :disabled="!selectedKeys.length" @click="doExport">
-          <el-icon><Download /></el-icon>导出
+          <el-icon><Download /></el-icon>{{ t("app.export.label") }}
         </el-button>
       </div>
     </template>
@@ -199,32 +199,174 @@ function doExport() {
 </template>
 
 <style scoped>
-.export-body { display: flex; flex-direction: column; gap: 20px; }
-.type-section { display: flex; flex-direction: column; gap: 12px; }
-.section-title { display: flex; align-items: center; margin: 0; font-size: var(--as-fs-card-title); font-weight: 600; color: var(--as-text); }
-.section-title::before { content: ""; flex-shrink: 0; width: 3px; height: 15px; margin-right: 9px; background: var(--as-primary); border-radius: var(--as-radius-pill); }
-.format-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.format-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 18px; text-align: left; background: var(--as-bg); border: 1px solid var(--as-border); border-radius: var(--as-radius-lg); cursor: pointer; transition: border-color var(--as-duration), background var(--as-duration), box-shadow var(--as-duration); }
-.format-card:hover { border-color: color-mix(in srgb, var(--as-primary) 40%, transparent); }
-.format-card.active { border-color: var(--as-primary); background: var(--as-primary-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--as-primary) 25%, transparent); }
-.format-ico { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; font-size: 20px; color: var(--as-primary); background: var(--as-bg); border: 1px solid var(--as-border); border-radius: var(--as-radius); }
-.format-card.active .format-ico { border-color: color-mix(in srgb, var(--as-primary) 35%, transparent); }
-.format-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.format-name { font-size: var(--as-fs-secondary); font-weight: 600; color: var(--as-text); }
-.format-desc { font-size: 11px; line-height: 1.5; color: var(--as-text-tertiary); }
-.type-tip { margin: 0; font-size: 11px; line-height: 1.6; color: var(--as-text-tertiary); }
-.apis-section { display: flex; flex-direction: column; gap: 12px; }
-.apis-head { display: flex; align-items: center; justify-content: space-between; }
-.apis-count { margin-left: 12px; padding: 3px 10px; font-size: var(--as-fs-aux); font-weight: 400; color: var(--as-text-secondary); background: var(--as-bg-subtle); border: 1px solid var(--as-border-soft); border-radius: var(--as-radius-pill); }
-.apis-count b { font-size: var(--as-fs-secondary); font-weight: 600; color: var(--as-primary); font-variant-numeric: tabular-nums; }
-.apis-actions { display: flex; align-items: center; gap: 8px; }
-.apis-list { max-height: 360px; overflow-y: auto; padding: 12px 18px; background: var(--as-bg-subtle); border: 1px solid var(--as-border-soft); border-radius: var(--as-radius-lg); }
-.apis-list :deep(.as-method) { font-weight: 600; filter: saturate(1.25) brightness(0.94); }
-.picker-group { padding: 10px 0; }
-.picker-group + .picker-group { border-top: 1px solid var(--as-border-soft); }
-.picker-group-name { font-size: var(--as-fs-secondary); font-weight: 600; color: var(--as-text); }
-.picker-group-count { margin-left: 6px; font-size: var(--as-fs-aux); color: var(--as-text-tertiary); }
-.picker-apis { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 0 2px 22px; }
-.picker-api-name { font-size: var(--as-fs-aux); color: var(--as-text-secondary); }
-.export-footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: 1px solid var(--as-border-soft); }
+.export-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.type-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.section-title {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: var(--as-fs-card-title);
+  font-weight: 600;
+  color: var(--as-text);
+}
+.section-title::before {
+  content: "";
+  flex-shrink: 0;
+  width: 3px;
+  height: 15px;
+  margin-right: 9px;
+  background: var(--as-primary);
+  border-radius: var(--as-radius-pill);
+}
+.format-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.format-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 18px;
+  text-align: left;
+  background: var(--as-bg);
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius-lg);
+  cursor: pointer;
+  transition:
+    border-color var(--as-duration),
+    background var(--as-duration),
+    box-shadow var(--as-duration);
+}
+.format-card:hover {
+  border-color: color-mix(in srgb, var(--as-primary) 40%, transparent);
+}
+.format-card.active {
+  border-color: var(--as-primary);
+  background: var(--as-primary-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--as-primary) 25%, transparent);
+}
+.format-ico {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  font-size: 20px;
+  color: var(--as-primary);
+  background: var(--as-bg);
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius);
+}
+.format-card.active .format-ico {
+  border-color: color-mix(in srgb, var(--as-primary) 35%, transparent);
+}
+.format-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.format-name {
+  font-size: var(--as-fs-secondary);
+  font-weight: 600;
+  color: var(--as-text);
+}
+.format-desc {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--as-text-tertiary);
+}
+.type-tip {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--as-text-tertiary);
+}
+.apis-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.apis-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.apis-count {
+  margin-left: 12px;
+  padding: 3px 10px;
+  font-size: var(--as-fs-aux);
+  font-weight: 400;
+  color: var(--as-text-secondary);
+  background: var(--as-bg-subtle);
+  border: 1px solid var(--as-border-soft);
+  border-radius: var(--as-radius-pill);
+}
+.apis-count b {
+  font-size: var(--as-fs-secondary);
+  font-weight: 600;
+  color: var(--as-primary);
+  font-variant-numeric: tabular-nums;
+}
+.apis-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.apis-list {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 12px 18px;
+  background: var(--as-bg-subtle);
+  border: 1px solid var(--as-border-soft);
+  border-radius: var(--as-radius-lg);
+}
+.apis-list :deep(.as-method) {
+  font-weight: 600;
+  filter: saturate(1.25) brightness(0.94);
+}
+.picker-group {
+  padding: 10px 0;
+}
+.picker-group + .picker-group {
+  border-top: 1px solid var(--as-border-soft);
+}
+.picker-group-name {
+  font-size: var(--as-fs-secondary);
+  font-weight: 600;
+  color: var(--as-text);
+}
+.picker-group-count {
+  margin-left: 6px;
+  font-size: var(--as-fs-aux);
+  color: var(--as-text-tertiary);
+}
+.picker-apis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 10px 0 2px 22px;
+}
+.picker-api-name {
+  font-size: var(--as-fs-aux);
+  color: var(--as-text-secondary);
+}
+.export-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--as-border-soft);
+}
 </style>

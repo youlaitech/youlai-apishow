@@ -1,4 +1,5 @@
 import type { ExportApi, ExportDocument, ExportField, ExportGroup } from "./export-model";
+import { t } from "@/lang";
 
 function cell(value: string): string {
   return value.replace(/\|/g, "\\|").replace(/\n+/g, " ").trim() || "-";
@@ -6,10 +7,12 @@ function cell(value: string): string {
 
 function fieldTable(fields: ExportField[], withExample = false): string[] {
   if (!fields.length) return [];
-  const head = withExample ? "| 字段 | 类型 | 必填 | 说明 | 示例 |" : "| 字段 | 类型 | 必填 | 说明 |";
+  const head = withExample
+    ? `| ${t("doc.field")} | ${t("doc.type")} | ${t("common.required")} | ${t("doc.description")} | ${t("common.example")} |`
+    : `| ${t("doc.field")} | ${t("doc.type")} | ${t("common.required")} | ${t("doc.description")} |`;
   const split = withExample ? "| --- | --- | --- | --- | --- |" : "| --- | --- | --- | --- |";
   const rows = fields.map((f) => {
-    const base = `| \`${cell(f.name)}\` | ${cell(f.type)} | ${f.required ? "是" : "否"} | ${cell(f.description)}`;
+    const base = `| \`${cell(f.name)}\` | ${cell(f.type)} | ${f.required ? t("doc.yes") : t("doc.no")} | ${cell(f.description)}`;
     return withExample ? `${base} | ${cell(f.example)} |` : `${base} |`;
   });
   return [head, split, ...rows, ""];
@@ -22,10 +25,10 @@ function codeBlock(code: string, lang = "json"): string[] {
 
 function renderApi(api: ExportApi, level: string): string[] {
   const lines: string[] = [];
-  const title = api.deprecated ? `${api.summary}（已废弃）` : api.summary;
+  const title = api.deprecated ? t("doc.deprecatedTitle", { summary: api.summary }) : api.summary;
   lines.push(`${level} ${title}`, "");
   lines.push(`\`${api.method} ${api.path}\``, "");
-  lines.push(`完整地址：${api.url}`, "");
+  lines.push(t("doc.fullUrl", { url: api.url }), "");
   if (api.description) lines.push(api.description, "");
 
   for (const group of api.params) {
@@ -35,25 +38,25 @@ function renderApi(api: ExportApi, level: string): string[] {
   }
 
   if (api.body) {
-    lines.push("**请求体**", "");
-    lines.push(`内容类型：\`${api.body.contentType}\``, "");
+    lines.push(`**${t("doc.requestBody")}**`, "");
+    lines.push(t("doc.contentType", { type: `\`${api.body.contentType}\`` }), "");
     lines.push(...fieldTable(api.body.fields));
     if (api.body.example) {
-      lines.push("请求示例", "");
+      lines.push(t("ep.requestExample"), "");
       lines.push(...codeBlock(api.body.example));
     }
   }
 
   if (api.responses.length) {
-    lines.push("**响应**", "");
-    lines.push("| 状态码 | 说明 |", "| --- | --- |");
+    lines.push(`**${t("doc.response")}**`, "");
+    lines.push(`| ${t("doc.statusCode")} | ${t("doc.description")} |`, "| --- | --- |");
     for (const resp of api.responses) {
       lines.push(`| ${cell(resp.code)} | ${cell(resp.description)} |`);
     }
     lines.push("");
     for (const resp of api.responses) {
       if (!resp.fields.length && !resp.example) continue;
-      lines.push(`${level.replace("###", "####")} ${resp.code} 响应`, "");
+      lines.push(`${level.replace("###", "####")} ${t("doc.codeResponse", { code: resp.code })}`, "");
       lines.push(...fieldTable(resp.fields));
       if (resp.example) lines.push(...codeBlock(resp.example));
     }
@@ -77,13 +80,13 @@ function renderGroup(group: ExportGroup): string[] {
 }
 
 function renderToc(doc: ExportDocument): string[] {
-  const lines = ["## 目录", ""];
+  const lines = [`## ${t("doc.toc")}`, ""];
   for (const group of doc.groups) {
     lines.push(`- ${group.index ? `${group.index} ` : ""}${group.name}`);
     for (const section of group.sections) {
       if (section.title) lines.push(`  - ${section.title}`);
       for (const api of section.apis) {
-        lines.push(`    - ${api.summary}（${api.method} ${api.path}）`);
+        lines.push(`    - ${t("doc.tocEntry", { summary: api.summary, method: api.method, path: api.path })}`);
       }
     }
   }
@@ -100,10 +103,10 @@ export function renderMarkdown(doc: ExportDocument): string {
   const lines: string[] = [];
   lines.push(`# ${doc.title}`, "");
   const meta: string[] = [];
-  if (doc.version) meta.push(`版本 ${doc.version}`);
-  if (doc.baseUrl) meta.push(`环境 ${doc.baseUrl}`);
-  meta.push(`生成时间 ${doc.generatedAt}`);
-  meta.push(`接口 ${doc.apiCount} 个`);
+  if (doc.version) meta.push(t("doc.version", { version: doc.version }));
+  if (doc.baseUrl) meta.push(t("doc.baseUrl", { url: doc.baseUrl }));
+  meta.push(t("doc.generatedAt", { time: doc.generatedAt }));
+  meta.push(t("doc.apiCount", { count: doc.apiCount }));
   lines.push(`> ${meta.join(" · ")}`, "");
   lines.push(...renderToc(doc));
   for (const group of doc.groups) {

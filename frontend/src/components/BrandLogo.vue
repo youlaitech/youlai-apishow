@@ -3,8 +3,8 @@
  * 品牌标志：仅展示 OpenAPI info.x-logo；未配置或加载失败时隐藏，避免通用图标与标题重复。
  */
 import { computed, ref, watch } from "vue";
-import type { XLogo } from "../types/openapi";
-import { theme } from "../stores/ui";
+import type { XLogo } from "@/types/openapi";
+import { theme } from "@/stores/ui";
 
 const props = defineProps<{
   logo?: string | XLogo;
@@ -43,6 +43,24 @@ const tileStyle = computed(() =>
 </template>
 
 <style scoped>
-.brand-logo { width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: var(--as-radius); background: var(--as-bg); box-shadow: none; border: 1px solid var(--as-border); overflow: hidden; }
-.brand-logo img { width: 100%; height: 100%; object-fit: contain; padding: 3px; box-sizing: border-box; }
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--as-radius);
+  background: var(--as-bg);
+  box-shadow: none;
+  border: 1px solid var(--as-border);
+  overflow: hidden;
+}
+.brand-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 3px;
+  box-sizing: border-box;
+}
 </style>

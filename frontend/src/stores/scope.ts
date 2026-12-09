@@ -1,5 +1,5 @@
 import { ref } from "vue";
-import { scopedKey } from "../utils/scoped-storage";
+import { scopedKey } from "@/utils/scoped-storage";
 
 /** 当前文档作用域：单体保持旧键，网关由 App 在确认服务后切换。 */
 export const storageScope = ref("");

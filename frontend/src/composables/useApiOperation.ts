@@ -1,10 +1,11 @@
 import { computed } from "vue";
-import type { OpenAPIDocument, Operation, Schema } from "../types/openapi";
-import { getSchemaType, getSchemaExample, getMediaTypeExample } from "../api/openapi";
-import { authValues } from "../stores/auth";
-import { buildAuthHeaders, buildAuthQuery } from "../utils/request";
-import { securityNamesForOperation } from "../utils/auth-preview";
-import { getTokenLifetime } from "../utils/token-lifetime";
+import type { Reactive } from "vue";
+import type { OpenAPIDocument, Operation, Schema } from "@/types/openapi";
+import { getSchemaType, getSchemaExample, getMediaTypeExample } from "@/utils/schema";
+import { authValues } from "@/stores/auth";
+import { buildAuthHeaders, buildAuthQuery } from "@/utils/request";
+import { securityNamesForOperation } from "@/utils/auth-preview";
+import { getTokenLifetime } from "@/utils/token-lifetime";
 
 /**
  * 接口参数信息
@@ -28,7 +29,7 @@ interface ApiOperationSource {
 /**
  * 从接口文档派生参数、请求体与授权数据，供文档视图和调试抽屉共用
  */
-export function useApiOperation(props: ApiOperationSource) {
+export function useApiOperation(props: Reactive<ApiOperationSource>) {
   const params = computed<ParamInfo[]>(() =>
     (props.operation.parameters || []).map((p) => ({
       name: p.name,
@@ -59,15 +60,21 @@ export function useApiOperation(props: ApiOperationSource) {
     };
   });
 
-  const hasBody = computed(() => !!requestBody.value && ["post", "put", "patch"].includes(props.method));
+  const hasBody = computed(() => !!requestBody.value && !["get", "head"].includes(props.method));
 
-  const securityNames = computed(() => securityNamesForOperation(props.operation, props.doc, authValues.value, securitySchemes.value));
+  const securityNames = computed(() =>
+    securityNamesForOperation(props.operation, props.doc, authValues.value, securitySchemes.value)
+  );
   const securitySchemes = computed(() => props.doc.components?.securitySchemes || {});
   const authHeaders = computed(() => buildAuthHeaders(securityNames.value, securitySchemes.value, authValues.value));
   const authQuery = computed(() => buildAuthQuery(securityNames.value, securitySchemes.value, authValues.value));
   const authorizedCount = computed(() => securityNames.value.filter((name) => authValues.value[name]?.trim()).length);
-  const authReady = computed(() => securityNames.value.length > 0 && authorizedCount.value === securityNames.value.length);
-  const authExpired = computed(() => securityNames.value.some((name) => getTokenLifetime(authValues.value[name] || "").status === "expired"));
+  const authReady = computed(
+    () => securityNames.value.length > 0 && authorizedCount.value === securityNames.value.length
+  );
+  const authExpired = computed(() =>
+    securityNames.value.some((name) => getTokenLifetime(authValues.value[name] || "").status === "expired")
+  );
 
   return {
     params,

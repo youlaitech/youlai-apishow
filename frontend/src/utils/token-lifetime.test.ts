@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { getTokenLifetime } from "./token-lifetime";
 
 function jwt(payload: Record<string, unknown>): string {
-  const encode = (value: object) => globalThis.btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  const encode = (value: object) =>
+    globalThis.btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   return `${encode({ alg: "none" })}.${encode(payload)}.signature`;
 }
 

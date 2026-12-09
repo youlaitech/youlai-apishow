@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OpenAPIDocument, Operation, SecurityScheme } from "../types/openapi";
+import type { OpenAPIDocument, Operation, SecurityScheme } from "@/types/openapi";
 import {
   buildFinalHeaderPreview,
   credentialPreview,
@@ -64,9 +64,17 @@ describe("最终请求头预览与发送值", () => {
       operationHeaders: [{ key: "X-Tenant-Id", value: "operation", enabled: true }],
       authHeaders: { Authorization: "Bearer token" },
     });
-    expect(result.headers).toEqual({ "Content-Type": "application/json", "X-Tenant-Id": "operation", Authorization: "Bearer token" });
-    expect(result.previews.find((item) => item.key === "X-Tenant-Id" && item.value === "global")?.source).toBe("overridden");
-    expect(result.previews.find((item) => item.key === "Authorization" && item.source === "auth")?.value).toBe("Bearer token");
+    expect(result.headers).toEqual({
+      "Content-Type": "application/json",
+      "X-Tenant-Id": "operation",
+      Authorization: "Bearer token",
+    });
+    expect(result.previews.find((item) => item.key === "X-Tenant-Id" && item.value === "global")?.source).toBe(
+      "overridden"
+    );
+    expect(result.previews.find((item) => item.key === "Authorization" && item.source === "auth")?.value).toBe(
+      "Bearer token"
+    );
     expect(result.previews.filter((item) => item.source !== "overridden")).toHaveLength(3);
   });
 

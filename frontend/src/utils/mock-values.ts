@@ -4,7 +4,9 @@ import { parseEnumValues, isEnumFieldName, toEnumValue } from "./enum-descriptio
  * 数据生成器分类，按 Apifox 的示例值类型组织
  */
 export interface MockCategory {
+  /** 分类标识，同时作为展开状态的键 */
   name: string;
+  nameKey: string;
   type: string;
   items: MockValueItem[];
 }
@@ -13,7 +15,9 @@ export interface MockCategory {
  * 数据生成器的单个生成项
  */
 export interface MockValueItem {
+  /** 生成项标识，字段名与说明的语义映射按它查找 */
   label: string;
+  labelKey: string;
   generate: () => string;
 }
 
@@ -77,98 +81,153 @@ function genTimestampMs(): string {
 export const mockCategories: MockCategory[] = [
   {
     name: "常用",
+    nameKey: "mock.cat.common",
     type: "★",
     items: [
-      { label: "手机号", generate: genPhone },
-      { label: "邮箱", generate: genEmail },
-      { label: "整数", generate: genInt },
-      { label: "姓名", generate: genName },
-      { label: "日期时间", generate: genDateTime },
-      { label: "URL", generate: genUrl },
-      { label: "时间戳（毫秒）", generate: genTimestampMs },
-      { label: "true", generate: () => "true" },
+      { label: "手机号", labelKey: "mock.item.phone", generate: genPhone },
+      { label: "邮箱", labelKey: "mock.item.email", generate: genEmail },
+      { label: "整数", labelKey: "mock.item.integer", generate: genInt },
+      { label: "姓名", labelKey: "mock.item.name", generate: genName },
+      { label: "日期时间", labelKey: "mock.item.datetime", generate: genDateTime },
+      { label: "URL", labelKey: "mock.item.url", generate: genUrl },
+      { label: "时间戳（毫秒）", labelKey: "mock.item.timestampMs", generate: genTimestampMs },
+      { label: "true", labelKey: "mock.item.true", generate: () => "true" },
     ],
   },
   {
     name: "网络",
+    nameKey: "mock.cat.internet",
     type: "Internet",
     items: [
-      { label: "手机号", generate: genPhone },
-      { label: "邮箱", generate: genEmail },
-      { label: "用户名", generate: () => `${pick(words)}_${digits(3)}` },
-      { label: "密码", generate: () => `${pick(words)}@${digits(4)}` },
-      { label: "IPv4", generate: () => `${randomInt(1, 223)}.${randomInt(0, 255)}.${randomInt(0, 255)}.${randomInt(1, 254)}` },
-      { label: "URL", generate: genUrl },
+      { label: "手机号", labelKey: "mock.item.phone", generate: genPhone },
+      { label: "邮箱", labelKey: "mock.item.email", generate: genEmail },
+      { label: "用户名", labelKey: "mock.item.username", generate: () => `${pick(words)}_${digits(3)}` },
+      { label: "密码", labelKey: "mock.item.password", generate: () => `${pick(words)}@${digits(4)}` },
+      {
+        label: "IPv4",
+        labelKey: "mock.item.ipv4",
+        generate: () => `${randomInt(1, 223)}.${randomInt(0, 255)}.${randomInt(0, 255)}.${randomInt(1, 254)}`,
+      },
+      { label: "URL", labelKey: "mock.item.url", generate: genUrl },
     ],
   },
   {
     name: "数字",
+    nameKey: "mock.cat.number",
     type: "Number",
     items: [
-      { label: "整数", generate: genInt },
-      { label: "小数", generate: () => `${randomInt(1, 999)}.${digits(2)}` },
-      { label: "负数", generate: () => String(-randomInt(1, 1000)) },
-      { label: "时间戳（秒）", generate: () => String(Math.floor(Date.now() / 1000)) },
-      { label: "时间戳（毫秒）", generate: genTimestampMs },
+      { label: "整数", labelKey: "mock.item.integer", generate: genInt },
+      { label: "小数", labelKey: "mock.item.decimal", generate: () => `${randomInt(1, 999)}.${digits(2)}` },
+      { label: "负数", labelKey: "mock.item.negative", generate: () => String(-randomInt(1, 1000)) },
+      { label: "时间戳（秒）", labelKey: "mock.item.timestamp", generate: () => String(Math.floor(Date.now() / 1000)) },
+      { label: "时间戳（毫秒）", labelKey: "mock.item.timestampMs", generate: genTimestampMs },
     ],
   },
   {
     name: "个人资料",
+    nameKey: "mock.cat.person",
     type: "Person",
     items: [
-      { label: "姓名", generate: genName },
-      { label: "性别", generate: () => pick(["男", "女"]) },
-      { label: "身份证号", generate: () => `1101011990${pad(randomInt(1, 12))}${pad(randomInt(1, 28))}${digits(4)}` },
-      { label: "年龄", generate: () => String(randomInt(18, 65)) },
+      { label: "姓名", labelKey: "mock.item.name", generate: genName },
+      { label: "性别", labelKey: "mock.item.gender", generate: () => pick(["男", "女"]) },
+      {
+        label: "身份证号",
+        labelKey: "mock.item.idCard",
+        generate: () => `1101011990${pad(randomInt(1, 12))}${pad(randomInt(1, 28))}${digits(4)}`,
+      },
+      { label: "年龄", labelKey: "mock.item.age", generate: () => String(randomInt(18, 65)) },
     ],
   },
   {
     name: "字符串/UUID等",
+    nameKey: "mock.cat.string",
     type: "String",
     items: [
-      { label: "UUID", generate: () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-        const r = randomInt(0, 15);
-        return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
-      }) },
-      { label: "随机字符串", generate: () => Array.from({ length: 10 }, () => pick("abcdefghijklmnopqrstuvwxyz".split(""))).join("") },
-      { label: "固定长度字符串", generate: () => digits(8) },
+      {
+        label: "UUID",
+        labelKey: "mock.item.uuid",
+        generate: () =>
+          "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+            const r = randomInt(0, 15);
+            return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+          }),
+      },
+      {
+        label: "随机字符串",
+        labelKey: "mock.item.randomString",
+        generate: () => Array.from({ length: 10 }, () => pick("abcdefghijklmnopqrstuvwxyz".split(""))).join(""),
+      },
+      { label: "固定长度字符串", labelKey: "mock.item.fixedString", generate: () => digits(8) },
     ],
   },
   {
     name: "单词/句子/段落等",
+    nameKey: "mock.cat.words",
     type: "String",
     items: [
-      { label: "单词", generate: () => pick(words) },
-      { label: "句子", generate: () => pick(sentences) },
-      { label: "段落", generate: () => `${pick(sentences)} ${pick(sentences)} ${pick(sentences)}` },
-      { label: "中文短语", generate: () => pick(["测试数据", "示例内容", "接口文档", "在线调试"]) },
+      { label: "单词", labelKey: "mock.item.word", generate: () => pick(words) },
+      { label: "句子", labelKey: "mock.item.sentence", generate: () => pick(sentences) },
+      {
+        label: "段落",
+        labelKey: "mock.item.paragraph",
+        generate: () => `${pick(sentences)} ${pick(sentences)} ${pick(sentences)}`,
+      },
+      {
+        label: "中文短语",
+        labelKey: "mock.item.chinesePhrase",
+        generate: () => pick(["测试数据", "示例内容", "接口文档", "在线调试"]),
+      },
     ],
   },
   {
     name: "日期时间",
+    nameKey: "mock.cat.datetime",
     type: "Date",
     items: [
-      { label: "日期", generate: () => `${randomInt(2020, 2026)}-${pad(randomInt(1, 12))}-${pad(randomInt(1, 28))}` },
-      { label: "日期时间", generate: genDateTime },
-      { label: "当前时间", generate: () => new Date().toISOString() },
+      {
+        label: "日期",
+        labelKey: "mock.item.date",
+        generate: () => `${randomInt(2020, 2026)}-${pad(randomInt(1, 12))}-${pad(randomInt(1, 28))}`,
+      },
+      { label: "日期时间", labelKey: "mock.item.datetime", generate: genDateTime },
+      { label: "当前时间", labelKey: "mock.item.currentTime", generate: () => new Date().toISOString() },
     ],
   },
   {
     name: "图像相关",
+    nameKey: "mock.cat.image",
     type: "Image",
     items: [
-      { label: "图片地址", generate: () => `https://picsum.photos/${pick([200, 400, 800])}/${pick([200, 400, 600])}` },
-      { label: "头像地址", generate: () => `https://api.dicebear.com/7.x/avataaars/svg?seed=${digits(6)}` },
+      {
+        label: "图片地址",
+        labelKey: "mock.item.imageUrl",
+        generate: () => `https://picsum.photos/${pick([200, 400, 800])}/${pick([200, 400, 600])}`,
+      },
+      {
+        label: "头像地址",
+        labelKey: "mock.item.avatarUrl",
+        generate: () => `https://api.dicebear.com/7.x/avataaars/svg?seed=${digits(6)}`,
+      },
     ],
   },
   {
     name: "地址/经纬度",
+    nameKey: "mock.cat.location",
     type: "Location",
     items: [
-      { label: "城市", generate: () => pick(cities) },
-      { label: "地址", generate: () => `${pick(cities)}市${pick(["朝阳", "海淀", "浦东", "天河"])}区${pick(words)}路${randomInt(1, 999)}号` },
-      { label: "经度", generate: () => `${(randomInt(7300, 13500) / 100).toFixed(4)}` },
-      { label: "纬度", generate: () => `${(randomInt(1800, 5300) / 100).toFixed(4)}` },
+      { label: "城市", labelKey: "mock.item.city", generate: () => pick(cities) },
+      {
+        label: "地址",
+        labelKey: "mock.item.address",
+        generate: () =>
+          `${pick(cities)}市${pick(["朝阳", "海淀", "浦东", "天河"])}区${pick(words)}路${randomInt(1, 999)}号`,
+      },
+      {
+        label: "经度",
+        labelKey: "mock.item.longitude",
+        generate: () => `${(randomInt(7300, 13500) / 100).toFixed(4)}`,
+      },
+      { label: "纬度", labelKey: "mock.item.latitude", generate: () => `${(randomInt(1800, 5300) / 100).toFixed(4)}` },
     ],
   },
 ];
@@ -245,7 +304,9 @@ const descriptionKeywords: Array<[RegExp, string]> = [
  */
 function inferLabelFromDescription(description: string | undefined): string | undefined {
   if (!description) return undefined;
-  const labels = [...new Set(descriptionKeywords.filter(([pattern]) => pattern.test(description)).map(([, label]) => label))];
+  const labels = [
+    ...new Set(descriptionKeywords.filter(([pattern]) => pattern.test(description)).map(([, label]) => label)),
+  ];
   return labels.length ? pick(labels) : undefined;
 }
 

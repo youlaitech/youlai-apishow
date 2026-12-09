@@ -9,7 +9,8 @@
  * 识别到验证码时默认开启，后端返回验证码错误时自动开启；配置按 scheme 名称保存到本机浏览器。
  */
 import axios from "axios";
-import type { OpenAPIDocument, Operation, Schema, SecurityScheme } from "../types/openapi";
+import type { OpenAPIDocument, Operation, Schema, SecurityScheme } from "@/types/openapi";
+import { t } from "@/lang";
 
 export interface TokenFetchParam {
   key: string;
@@ -133,12 +134,17 @@ function detectLoginEndpoint(doc?: OpenAPIDocument | null): LoginEndpointMatch |
     }
 
     const content = op.requestBody?.content || {};
-    const media = content["application/json"] || content["application/x-www-form-urlencoded"] || Object.values(content)[0];
+    const media =
+      content["application/json"] || content["application/x-www-form-urlencoded"] || Object.values(content)[0];
     const keys = Object.keys(resolveSchema(media?.schema, doc)?.properties || {});
     const hasUsername = keys.some((key) => /^(username|userName|account|email|mobile)$/i.test(key));
     const hasPassword = keys.some((key) => /^(password|passwd|pwd)$/i.test(key));
-    const loginHint = /(?:^|\/)login\/?$/i.test(path) || /login|sign[ -]?in/i.test(op.operationId || "") || /登录|登陆/.test(op.summary || "");
-    const tokenHint = /(?:^|\/)token\/?$/i.test(path) || /token|令牌/i.test(`${op.operationId || ""} ${op.summary || ""}`);
+    const loginHint =
+      /(?:^|\/)login\/?$/i.test(path) ||
+      /login|sign[ -]?in/i.test(op.operationId || "") ||
+      /登录|登陆/.test(op.summary || "");
+    const tokenHint =
+      /(?:^|\/)token\/?$/i.test(path) || /token|令牌/i.test(`${op.operationId || ""} ${op.summary || ""}`);
     if (!loginHint && !tokenHint && !(hasUsername && hasPassword)) continue;
 
     let score = 0;
@@ -193,7 +199,8 @@ export function defaultTokenFetchConfig(scheme?: SecurityScheme, doc?: OpenAPIDo
 }
 
 // 账号密码、客户端密钥等参数只留在内存，不写入浏览器存储
-const SECRET_PARAM_KEY = /pass(word)?|pwd|secret|token|credential|api[-_]?key|access[-_]?key|authorization|cookie|session|captcha/i;
+const SECRET_PARAM_KEY =
+  /pass(word)?|pwd|secret|token|credential|api[-_]?key|access[-_]?key|authorization|cookie|session|captcha/i;
 
 function clearSecretValues(cfg: TokenFetchConfig): boolean {
   let changed = false;
@@ -324,26 +331,30 @@ interface CaptchaImage {
  */
 export async function fetchCaptcha(cfg: TokenFetchConfig, baseUrl: string): Promise<CaptchaImage> {
   const endpoint = cfg.captcha.endpoint.trim();
-  if (!endpoint) throw new Error("未识别到验证码端点，请在高级设置中填写");
+  if (!endpoint) throw new Error(t("tokenFetch.captchaEndpointEmpty"));
   const res = await axios.get(joinUrl(endpoint, baseUrl), { validateStatus: () => true, timeout: 15000 });
   if (res.status >= 400) {
     const detail = httpErrorDetail(res.data);
-    throw new Error(`验证码端点返回 ${res.status}${detail ? "：" + detail : ""}`);
+    const status = detail ? `${res.status}: ${detail}` : String(res.status);
+    throw new Error(t("tokenFetch.captchaStatus", { status }));
   }
   const data: unknown = res.data;
   if (data && typeof data === "object" && "code" in data) {
     const r = data as { code?: unknown; msg?: string; data?: unknown };
-    if (!OK_CODES.has(r.code)) throw new Error(r.msg || `验证码业务码 ${String(r.code)}`);
+    if (!OK_CODES.has(r.code)) throw new Error(r.msg || t("tokenFetch.captchaBizCode", { code: String(r.code) }));
   }
   const payload = (
-    data && typeof data === "object" && "data" in data && (data as { data?: unknown }).data &&
+    data &&
+    typeof data === "object" &&
+    "data" in data &&
+    (data as { data?: unknown }).data &&
     typeof (data as { data?: unknown }).data === "object"
       ? (data as { data: Record<string, unknown> }).data
       : data
   ) as Record<string, unknown> | null;
   const id = String(payload?.captchaId ?? payload?.id ?? "").trim();
   let image = String(payload?.captchaBase64 ?? payload?.captchaImage ?? payload?.image ?? "").trim();
-  if (!id || !image) throw new Error("验证码响应缺少 captchaId / captchaBase64 字段，请检查验证码端点");
+  if (!id || !image) throw new Error(t("tokenFetch.captchaMissing"));
   if (!/^data:/i.test(image)) image = "data:image/png;base64," + image;
   return { id, image };
 }
@@ -358,7 +369,7 @@ export async function fetchToken(
   extraParams: TokenFetchParam[] = []
 ): Promise<string> {
   const endpoint = cfg.endpoint.trim();
-  if (!endpoint) throw new Error("令牌端点不能为空，请在高级设置中填写");
+  if (!endpoint) throw new Error(t("tokenFetch.tokenEndpointEmpty"));
   const url = joinUrl(endpoint, baseUrl);
   const params: Record<string, string> = {};
   for (const p of extraParams) if (p.key.trim()) params[p.key.trim()] = p.value;
@@ -382,16 +393,17 @@ export async function fetchToken(
   });
   if (res.status >= 400) {
     const detail = httpErrorDetail(res.data);
-    throw new Error(`令牌端点返回 ${res.status}${detail ? "：" + detail : ""}，请检查端点与参数`);
+    const status = detail ? `${res.status}: ${detail}` : String(res.status);
+    throw new Error(t("tokenFetch.tokenStatus", { status }));
   }
   const data: unknown = res.data;
   if (data && typeof data === "object" && "code" in data) {
     const r = data as { code?: unknown; msg?: string };
-    if (!OK_CODES.has(r.code)) throw new Error(r.msg || `业务码 ${String(r.code)}`);
+    if (!OK_CODES.has(r.code)) throw new Error(r.msg || t("tokenFetch.bizCode", { code: String(r.code) }));
   }
   const token = extractToken(data, cfg.tokenPath);
   if (!token) {
-    throw new Error(`未能从响应提取令牌（路径：${cfg.tokenPath.trim() || "自动"}），请调整令牌字段路径`);
+    throw new Error(t("tokenFetch.tokenPath", { path: cfg.tokenPath.trim() || t("common.auto") }));
   }
   return token;
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { Compartment, EditorState, Facet } from "@codemirror/state";
 import {
   Decoration,
@@ -13,7 +14,7 @@ import {
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { json } from "@codemirror/lang-json";
-import { jsonLinePropertyKey, type SchemaCommentMap } from "../utils/schema-comments";
+import { jsonLinePropertyKey, type SchemaCommentMap } from "@/utils/schema-comments";
 
 const props = withDefaults(
   defineProps<{
@@ -27,6 +28,8 @@ const emit = defineEmits<{
   (e: "update:modelValue", value: string): void;
   (e: "submit"): void;
 }>();
+
+const { t } = useI18n();
 
 const host = ref<HTMLDivElement | null>(null);
 let view: EditorView | null = null;
@@ -89,8 +92,7 @@ const schemaCommentPlugin = ViewPlugin.fromClass(
     }
 
     update(update: ViewUpdate) {
-      const commentsChanged =
-        update.startState.facet(schemaCommentsFacet) !== update.state.facet(schemaCommentsFacet);
+      const commentsChanged = update.startState.facet(schemaCommentsFacet) !== update.state.facet(schemaCommentsFacet);
       if (update.docChanged || commentsChanged) {
         this.decorations = buildDecorations(update.view);
       }
@@ -167,7 +169,7 @@ onMounted(() => {
       ]),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({
-        "aria-label": "JSON 请求体",
+        "aria-label": t("schema.jsonBodyAria"),
         spellcheck: "false",
       }),
       EditorView.updateListener.of((update) => {
@@ -212,6 +214,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.schema-json-editor { display: flex; flex: 1; min-width: 0; min-height: 0; }
-.schema-json-editor :deep(.cm-editor) { flex: 1; min-width: 0; }
+.schema-json-editor {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.schema-json-editor :deep(.cm-editor) {
+  flex: 1;
+  min-width: 0;
+}
 </style>

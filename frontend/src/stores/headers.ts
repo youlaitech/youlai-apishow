@@ -73,9 +73,7 @@ export function clearHeaders() {
 }
 
 /** 已启用的请求头数量 */
-export const activeHeaderCount = computed(
-  () => customHeaders.value.filter((h) => h.enabled && h.key.trim()).length
-);
+export const activeHeaderCount = computed(() => customHeaders.value.filter((h) => h.enabled && h.key.trim()).length);
 
 /** 汇总为请求头记录（仅启用且非空键） */
 export function headerRecord(): Record<string, string> {

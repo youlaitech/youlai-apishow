@@ -1,7 +1,9 @@
-import type { OpenAPIDocument, Schema } from "../types/openapi";
+import type { OpenAPIDocument, Schema } from "@/types/openapi";
 import type { ApiGroup, ApiItem } from "./api-grouping";
-import { getMediaTypeExample } from "../api/openapi";
+import { getMediaTypeExample } from "@/utils/schema";
 import { formatExample } from "./request";
+import { language } from "@/stores/ui";
+import { t } from "@/lang";
 
 /** 导出的一个字段（参数、请求体字段、响应字段共用） */
 export interface ExportField {
@@ -117,9 +119,9 @@ function paramGroups(op: ApiItem, doc: OpenAPIDocument | null): ExportParamGroup
   const params = op.operation.parameters || [];
   const groups: ExportParamGroup[] = [];
   const labels: Array<{ key: "path" | "query" | "header"; title: string }> = [
-    { key: "path", title: "Path 参数" },
-    { key: "query", title: "Query 参数" },
-    { key: "header", title: "Header 参数" },
+    { key: "path", title: t("ep.params.path") },
+    { key: "query", title: t("ep.params.query") },
+    { key: "header", title: t("ep.params.header") },
   ];
   for (const label of labels) {
     const fields = params
@@ -131,7 +133,12 @@ function paramGroups(op: ApiItem, doc: OpenAPIDocument | null): ExportParamGroup
           type: schemaType(schema),
           required: !!p.required,
           description: p.description || "",
-          example: p.example === undefined ? (schema?.example === undefined ? "" : formatExample(schema.example)) : formatExample(p.example),
+          example:
+            p.example === undefined
+              ? schema?.example === undefined
+                ? ""
+                : formatExample(schema.example)
+              : formatExample(p.example),
         };
       });
     if (fields.length) groups.push({ title: label.title, fields });
@@ -229,10 +236,10 @@ export function buildExportDocument(
   }
 
   return {
-    title: doc.info?.title || "API 接口文档",
+    title: doc.info?.title || t("app.title"),
     version: doc.info?.version || "",
     baseUrl,
-    generatedAt: new Date().toLocaleString("zh-CN", { hour12: false }),
+    generatedAt: new Date().toLocaleString(language.value === "en" ? "en-US" : "zh-CN", { hour12: false }),
     groups: exportGroups,
     apiCount,
   };

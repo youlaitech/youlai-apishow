@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
-import type { OpenAPIDocument } from "../types/openapi";
+import { afterEach, describe, expect, it } from "vitest";
+import type { OpenAPIDocument } from "@/types/openapi";
 import type { ApiGroup, ApiItem } from "./api-grouping";
 import { buildExportDocument } from "./export-model";
 import { renderMarkdown } from "./export-markdown";
 import { renderWordHtml } from "./export-word";
+import i18n from "@/lang";
 
 const doc: OpenAPIDocument = {
   openapi: "3.1.0",
@@ -73,12 +74,25 @@ describe("导出文档模型", () => {
 });
 
 describe("导出渲染", () => {
+  afterEach(() => {
+    i18n.global.locale.value = "zh-CN";
+  });
+
   it("Markdown 包含目录、字段表与接口地址", () => {
     const text = renderMarkdown(buildExportDocument(doc, groups, "https://api.example.com"));
     expect(text).toContain("# 订单接口");
     expect(text).toContain("## 目录");
     expect(text).toContain("| `page` | integer | 是 | 页码 |");
     expect(text).toContain("https://api.example.com/orders");
+  });
+
+  it("英文界面导出英文标签", () => {
+    i18n.global.locale.value = "en";
+    const model = buildExportDocument(doc, groups, "https://api.example.com");
+    const text = renderMarkdown(model);
+    expect(text).toContain("## Table of contents");
+    expect(text).toContain("| `page` | integer | Yes | 页码 |");
+    expect(renderWordHtml(model)).toContain("Endpoints: 2");
   });
 
   it("Word HTML 包含封面、分页与表格", () => {

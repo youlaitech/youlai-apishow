@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OpenAPIDocument } from "../types/openapi";
+import type { OpenAPIDocument } from "@/types/openapi";
 import { buildApiGroups } from "./api-grouping";
 
 /**
@@ -28,10 +28,7 @@ describe("buildApiGroups", () => {
     expect(groups).toHaveLength(1);
     expect(groups[0].index).toBe("13");
     expect(groups[0].name).toBe("工作流接口");
-    expect(groups[0].entries.map((e) => (e.kind === "subgroup" ? e.name : ""))).toEqual([
-      "定义",
-      "模型",
-    ]);
+    expect(groups[0].entries.map((e) => (e.kind === "subgroup" ? e.name : ""))).toEqual(["定义", "模型"]);
   });
 
   it("多个控制器写同一主分组时合并到一处", () => {
@@ -59,9 +56,7 @@ describe("buildApiGroups", () => {
   });
 
   it("同一接口同时写了主分组和二级分组时保留二级分组", () => {
-    const groups = buildApiGroups(
-      docOf({ "/a": { tags: ["01.认证中心", "01.认证中心 / 扫码登录"] } })
-    );
+    const groups = buildApiGroups(docOf({ "/a": { tags: ["01.认证中心", "01.认证中心 / 扫码登录"] } }));
 
     const entry = groups[0].entries[0];
     expect(entry.kind === "subgroup" && entry.name).toBe("扫码登录");

@@ -12,16 +12,7 @@ export interface CodeOptions {
   body?: string;
 }
 
-export type CodeLang =
-  | "curl"
-  | "powershell"
-  | "javascript"
-  | "typescript"
-  | "java"
-  | "python"
-  | "go"
-  | "php"
-  | "http";
+export type CodeLang = "curl" | "powershell" | "javascript" | "typescript" | "java" | "python" | "go" | "php" | "http";
 
 export const CODE_LANGS: ReadonlyArray<{ value: CodeLang; label: string }> = [
   { value: "curl", label: "cURL" },
@@ -151,7 +142,10 @@ function generatePowerShell(opts: CodeOptions): string {
   if (opts.body) {
     lines.push(`$body = '${psSingle(compactBody(opts.body))}'`, "");
   }
-  const args = [`-Uri '${psSingle(opts.url)}'`, `-Method ${opts.method.charAt(0).toUpperCase()}${opts.method.slice(1).toLowerCase()}`];
+  const args = [
+    `-Uri '${psSingle(opts.url)}'`,
+    `-Method ${opts.method.charAt(0).toUpperCase()}${opts.method.slice(1).toLowerCase()}`,
+  ];
   if (headerEntries.length) args.push("-Headers $headers");
   if (opts.body) args.push("-Body $body");
   const contentType = contentTypeOf(opts.headers);
@@ -164,7 +158,10 @@ function generatePowerShell(opts: CodeOptions): string {
 
 /** 原生 fetch；JSON body 内嵌为对象字面量 */
 function generateJavaScript(opts: CodeOptions): string {
-  const lines: string[] = [`const response = await fetch("${escapeDouble(opts.url)}", {`, `  method: "${opts.method.toUpperCase()}",`];
+  const lines: string[] = [
+    `const response = await fetch("${escapeDouble(opts.url)}", {`,
+    `  method: "${opts.method.toUpperCase()}",`,
+  ];
   const headerEntries = Object.entries(opts.headers);
   if (headerEntries.length) {
     lines.push("  headers: {");
@@ -173,7 +170,8 @@ function generateJavaScript(opts: CodeOptions): string {
   }
   if (opts.body) {
     const parsed = parseJson(opts.body);
-    const literal = parsed === undefined ? `"${escapeDouble(opts.body)}"` : indentBlock(JSON.stringify(parsed, null, 2), 2);
+    const literal =
+      parsed === undefined ? `"${escapeDouble(opts.body)}"` : indentBlock(JSON.stringify(parsed, null, 2), 2);
     lines.push(`  body: JSON.stringify(${literal}),`);
   }
   lines.push("});", "", "const data = await response.json();", "console.log(data);");
@@ -209,7 +207,8 @@ export function generateJavaRest(opts: CodeOptions): string {
   const lines: string[] = ["RestTemplate restTemplate = new RestTemplate();", ""];
   if (headerEntries.length) {
     lines.push("HttpHeaders headers = new HttpHeaders();");
-    for (const [key, value] of headerEntries) lines.push(`headers.set("${escapeDouble(key)}", "${escapeDouble(value)}");`);
+    for (const [key, value] of headerEntries)
+      lines.push(`headers.set("${escapeDouble(key)}", "${escapeDouble(value)}");`);
     lines.push("");
   }
   if (hasBody) {
@@ -219,7 +218,7 @@ export function generateJavaRest(opts: CodeOptions): string {
       .split("\n")
       .map((line) => "    " + line)
       .join("\n");
-    lines.push("String body = \"\"\"", block + "\"\";", "");
+    lines.push('String body = """', block + '"";', "");
   } else {
     lines.push("String body = null;", "");
   }
@@ -286,7 +285,13 @@ function generatePython(opts: CodeOptions): string {
       args.push("json=json");
     }
   }
-  lines.push("", `response = requests.${opts.method.toLowerCase()}(${args.join(", ")})`, "", "print(response.status_code)", "print(response.text)");
+  lines.push(
+    "",
+    `response = requests.${opts.method.toLowerCase()}(${args.join(", ")})`,
+    "",
+    "print(response.status_code)",
+    "print(response.text)"
+  );
   return lines.join("\n");
 }
 
@@ -294,7 +299,18 @@ function generatePython(opts: CodeOptions): string {
 
 /** net/http 标准库；body 优先 raw string literal，含反引号时退回解释型字符串 */
 function generateGo(opts: CodeOptions): string {
-  const lines: string[] = ["package main", "", "import (", '\t"fmt"', '\t"io"', '\t"net/http"', '\t"strings"', ")", "", "func main() {"];
+  const lines: string[] = [
+    "package main",
+    "",
+    "import (",
+    '\t"fmt"',
+    '\t"io"',
+    '\t"net/http"',
+    '\t"strings"',
+    ")",
+    "",
+    "func main() {",
+  ];
   if (opts.body) {
     const compact = compactBody(opts.body);
     const literal = compact.includes("`") ? JSON.stringify(compact) : `\`${compact}\``;
@@ -324,7 +340,13 @@ function generateGo(opts: CodeOptions): string {
 
 /** curl 扩展；Content-Type 已在 headers 中时不再重复 CURLOPT_ */
 function generatePhp(opts: CodeOptions): string {
-  const lines: string[] = ["<?php", "", `$ch = curl_init('${escapeSingle(opts.url)}');`, "", "curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);"];
+  const lines: string[] = [
+    "<?php",
+    "",
+    `$ch = curl_init('${escapeSingle(opts.url)}');`,
+    "",
+    "curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);",
+  ];
   lines.push(`curl_setopt($ch, CURLOPT_CUSTOMREQUEST, '${opts.method.toUpperCase()}');`);
   const headerEntries = Object.entries(opts.headers);
   if (headerEntries.length) {

@@ -1,4 +1,4 @@
-import type { OpenAPIDocument, Operation, SecurityScheme } from "../types/openapi";
+import type { OpenAPIDocument, Operation, SecurityScheme } from "@/types/openapi";
 import { buildAuthHeaders, buildAuthQuery } from "./request";
 
 export type AuthSource = "auth" | "global" | "operation" | "body";
@@ -126,7 +126,9 @@ export function buildFinalHeaderPreview(input: {
     }
   }
   return {
-    headers: Object.fromEntries(previews.filter((item) => item.source !== "overridden").map((item) => [item.key, item.value])),
+    headers: Object.fromEntries(
+      previews.filter((item) => item.source !== "overridden").map((item) => [item.key, item.value])
+    ),
     previews,
   };
 }

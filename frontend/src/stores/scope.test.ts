@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { authValues, clearAuthValues, setAuthScope, setAuthValue } from "./auth";
+import { authValues, clearAuthValues, reloadAuthValues, setAuthValue } from "./auth";
 import { credentialOrigins, reloadCredentialOrigins, setCredentialOrigin } from "./auth-origin";
-import { globalBaseUrl, setBaseUrlScope, setGlobalBaseUrl } from "./ui";
+import { globalBaseUrl, reloadBaseUrl, setGlobalBaseUrl } from "./ui";
 import { storageScope } from "./scope";
 
 const local = new Map<string, string>();
@@ -15,7 +15,10 @@ function storage(map: Map<string, string>) {
 }
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage(local) });
 Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: storage(session) });
-Object.defineProperty(globalThis, "window", { configurable: true, value: { location: { origin: "https://example.test" }, matchMedia: () => ({ matches: false }) } });
+Object.defineProperty(globalThis, "window", {
+  configurable: true,
+  value: { location: { origin: "https://example.test" }, matchMedia: () => ({ matches: false }) },
+});
 
 describe("服务切换时重新加载独立状态", () => {
   beforeEach(() => {
@@ -29,16 +32,16 @@ describe("服务切换时重新加载独立状态", () => {
 
   it("授权、来源与 Base URL 均随服务隔离", () => {
     storageScope.value = "service-a";
-    setAuthScope();
-    setBaseUrlScope();
+    reloadAuthValues();
+    reloadBaseUrl();
     reloadCredentialOrigins();
     setAuthValue("Authorization", "token-a");
-    setCredentialOrigin("Authorization", "自动获取");
+    setCredentialOrigin("Authorization", "auto");
     setGlobalBaseUrl("https://a.example.test");
 
     storageScope.value = "service-b";
-    setAuthScope();
-    setBaseUrlScope();
+    reloadAuthValues();
+    reloadBaseUrl();
     reloadCredentialOrigins();
     expect(authValues.value).toEqual({});
     expect(credentialOrigins.value).toEqual({});
@@ -47,11 +50,11 @@ describe("服务切换时重新加载独立状态", () => {
     setGlobalBaseUrl("https://b.example.test");
 
     storageScope.value = "service-a";
-    setAuthScope();
-    setBaseUrlScope();
+    reloadAuthValues();
+    reloadBaseUrl();
     reloadCredentialOrigins();
     expect(authValues.value.Authorization).toBe("token-a");
-    expect(credentialOrigins.value.Authorization).toBe("自动获取");
+    expect(credentialOrigins.value.Authorization).toBe("auto");
     expect(globalBaseUrl.value).toBe("https://a.example.test");
   });
 });

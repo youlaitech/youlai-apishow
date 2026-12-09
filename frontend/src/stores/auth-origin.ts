@@ -1,16 +1,28 @@
 import { ref } from "vue";
-import { scopedKey } from "../utils/scoped-storage";
+import { scopedKey } from "@/utils/scoped-storage";
 import { storageScope } from "./scope";
 
 const STORAGE_KEY = "apishow-auth-origins";
-const originStorageKey = () => storageScope.value ? scopedKey(STORAGE_KEY, storageScope.value) : STORAGE_KEY;
-export type CredentialOrigin = "自动获取" | "手动填写";
+const originStorageKey = () => (storageScope.value ? scopedKey(STORAGE_KEY, storageScope.value) : STORAGE_KEY);
+export type CredentialOrigin = "auto" | "manual";
+
+function normalizeOrigin(value: unknown): CredentialOrigin | null {
+  if (value === "auto" || value === "manual") return value;
+  if (value === "自动获取") return "auto";
+  if (value === "手动填写") return "manual";
+  return null;
+}
 
 function load(): Record<string, CredentialOrigin> {
   try {
     const raw = JSON.parse(localStorage.getItem(originStorageKey()) || "{}");
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-    return Object.fromEntries(Object.entries(raw).filter(([, value]) => value === "自动获取" || value === "手动填写")) as Record<string, CredentialOrigin>;
+    const origins: Record<string, CredentialOrigin> = {};
+    for (const [name, value] of Object.entries(raw)) {
+      const origin = normalizeOrigin(value);
+      if (origin) origins[name] = origin;
+    }
+    return origins;
   } catch {
     return {};
   }

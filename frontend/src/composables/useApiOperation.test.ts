@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { useApiOperation } from "./useApiOperation";
-import { authValues } from "../stores/auth";
-import type { OpenAPIDocument, Operation } from "../types/openapi";
+import { authValues } from "@/stores/auth";
+import type { OpenAPIDocument, Operation } from "@/types/openapi";
 
 const doc: OpenAPIDocument = {
   openapi: "3.1.0",
   info: { title: "测试" },
-  components: { securitySchemes: { Authorization: { type: "apiKey", name: "Authorization", in: "header", scheme: "Bearer" } } },
+  components: {
+    securitySchemes: { Authorization: { type: "apiKey", name: "Authorization", in: "header", scheme: "Bearer" } },
+  },
   paths: {},
 };
 

@@ -195,7 +195,10 @@ export interface SecurityScheme {
   description?: string;
   deprecated?: boolean;
   /** oauth2 的授权流定义，仅用于展示 token/authorization 端点提示 */
-  flows?: Record<string, { authorizationUrl?: string; tokenUrl?: string; refreshUrl?: string; scopes?: Record<string, string> }>;
+  flows?: Record<
+    string,
+    { authorizationUrl?: string; tokenUrl?: string; refreshUrl?: string; scopes?: Record<string, string> }
+  >;
   /** openIdConnect 的发现地址 */
   openIdConnectUrl?: string;
 }

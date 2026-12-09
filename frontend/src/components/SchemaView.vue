@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { OpenAPIDocument, Schema } from "../types/openapi";
-import { resolveRef, getSchemaType, getSchemaExample } from "../api/openapi";
-import { formatExample } from "../utils/request";
+import { useI18n } from "vue-i18n";
+import type { OpenAPIDocument, Schema } from "@/types/openapi";
+import { resolveRef, getSchemaType, getSchemaExample } from "@/utils/schema";
+import { formatExample } from "@/utils/request";
 
 const props = defineProps<{
   schema: Schema;
   doc: OpenAPIDocument;
 }>();
+
+const { t } = useI18n();
 
 interface FieldRow {
   /** 路径唯一键，避免不同层级同名字段在 el-table 树中冲突 */
@@ -45,7 +48,13 @@ function deref(schema: Schema, doc: OpenAPIDocument, seen: Set<string>): DerefRe
  * 将 Schema 解析为表格行数据
  * 递归解析嵌套对象和数组中的对象；allOf 合并各分支字段
  */
-function parseSchema(schema: Schema, doc: OpenAPIDocument, depth: number, seen: Set<string>, prefix: string): FieldRow[] {
+function parseSchema(
+  schema: Schema,
+  doc: OpenAPIDocument,
+  depth: number,
+  seen: Set<string>,
+  prefix: string
+): FieldRow[] {
   const resolved = deref(schema, doc, seen);
   if (!resolved) return [];
   const { schema: target, seen: nextSeen } = resolved;
@@ -98,23 +107,39 @@ const treeProps = { children: "children" };
 
 <template>
   <div class="schema-wrap">
-    <el-table :data="tableData" :tree-props="treeProps" row-key="key" size="small" default-expand-all class="schema-table">
-      <el-table-column prop="name" label="字段" min-width="200">
+    <el-table
+      :data="tableData"
+      :tree-props="treeProps"
+      row-key="key"
+      size="small"
+      default-expand-all
+      class="schema-table"
+    >
+      <el-table-column prop="name" :label="t('schema.field')" min-width="200">
         <template #default="{ row }">
-          <span class="schema-name">{{ row.name }}<span v-if="row.required" class="required-mark" title="必填" aria-label="必填">*</span></span>
+          <span class="schema-name"
+            >{{ row.name
+            }}<span
+              v-if="row.required"
+              class="required-mark"
+              :title="t('common.required')"
+              :aria-label="t('common.required')"
+              >*</span
+            ></span
+          >
         </template>
       </el-table-column>
-      <el-table-column prop="type" label="类型" width="180">
+      <el-table-column prop="type" :label="t('schema.type')" width="180">
         <template #default="{ row }">
           <span class="schema-type">{{ row.type }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="description" label="说明" min-width="200">
+      <el-table-column prop="description" :label="t('schema.description')" min-width="200">
         <template #default="{ row }">
           <span class="schema-desc">{{ row.description || "—" }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="example" label="示例值" min-width="140">
+      <el-table-column prop="example" :label="t('schema.exampleValue')" min-width="140">
         <template #default="{ row }">
           <span class="schema-example">{{ formatExample(row.example) || "—" }}</span>
         </template>
@@ -124,7 +149,11 @@ const treeProps = { children: "children" };
 </template>
 
 <style scoped>
-.schema-wrap { border: 1px solid var(--as-border); border-radius: var(--as-radius); overflow: hidden; }
+.schema-wrap {
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius);
+  overflow: hidden;
+}
 .schema-table {
   --el-table-border-color: var(--as-border-soft);
   --el-table-header-bg-color: var(--as-bg-subtle);
@@ -134,14 +163,53 @@ const treeProps = { children: "children" };
   --el-table-expanded-cell-bg-color: var(--as-bg);
   width: 100%;
 }
-.schema-table :deep(.el-table__header th) { font-size: var(--as-fs-aux); font-weight: 600; color: var(--as-text-tertiary); background: var(--as-bg-subtle); border-bottom: 1px solid var(--as-border-soft); padding: 10px 0; }
-.schema-table :deep(.el-table__cell) { padding: 10px 0; font-size: var(--as-fs-secondary); border-bottom: 1px solid var(--as-border-soft); }
-.schema-table :deep(.el-table__inner-wrapper::before) { display: none; }
-.schema-table :deep(.el-table__row:last-child .el-table__cell) { border-bottom: none; }
-.schema-table :deep(.el-table__expand-icon) { color: var(--as-text-tertiary); }
-.schema-name { font-family: var(--as-font-mono); font-size: var(--as-fs-secondary); font-weight: 600; color: var(--as-put); }
-.schema-type { font-family: var(--as-font-mono); font-size: var(--as-fs-aux); color: var(--as-text-tertiary); }
-.required-mark { margin-left: 3px; color: var(--as-danger-text, var(--as-danger)); font-weight: 700; }
-.schema-desc { color: var(--as-text-secondary); font-size: var(--as-fs-secondary); line-height: 1.5; }
-.schema-example { font-family: var(--as-font-mono); font-size: var(--as-fs-aux); color: var(--as-text-secondary); word-break: break-all; }
+.schema-table :deep(.el-table__header th) {
+  font-size: var(--as-fs-aux);
+  font-weight: 600;
+  color: var(--as-text-tertiary);
+  background: var(--as-bg-subtle);
+  border-bottom: 1px solid var(--as-border-soft);
+  padding: 10px 0;
+}
+.schema-table :deep(.el-table__cell) {
+  padding: 10px 0;
+  font-size: var(--as-fs-secondary);
+  border-bottom: 1px solid var(--as-border-soft);
+}
+.schema-table :deep(.el-table__inner-wrapper::before) {
+  display: none;
+}
+.schema-table :deep(.el-table__row:last-child .el-table__cell) {
+  border-bottom: none;
+}
+.schema-table :deep(.el-table__expand-icon) {
+  color: var(--as-text-tertiary);
+}
+.schema-name {
+  font-family: var(--as-font-mono);
+  font-size: var(--as-fs-secondary);
+  font-weight: 600;
+  color: var(--as-put);
+}
+.schema-type {
+  font-family: var(--as-font-mono);
+  font-size: var(--as-fs-aux);
+  color: var(--as-text-tertiary);
+}
+.required-mark {
+  margin-left: 3px;
+  color: var(--as-danger-text, var(--as-danger));
+  font-weight: 700;
+}
+.schema-desc {
+  color: var(--as-text-secondary);
+  font-size: var(--as-fs-secondary);
+  line-height: 1.5;
+}
+.schema-example {
+  font-family: var(--as-font-mono);
+  font-size: var(--as-fs-aux);
+  color: var(--as-text-secondary);
+  word-break: break-all;
+}
 </style>
