@@ -12,10 +12,12 @@ target/
 .classpath
 .settings/
 
-# Frontend
-frontend/node_modules/
-frontend/dist/
-apishow-core/frontend/coverage/
+# Node / Frontend
+node_modules/
+dist/
+coverage/
+.env.local
+.env.*.local
 
 # Logs
 *.log

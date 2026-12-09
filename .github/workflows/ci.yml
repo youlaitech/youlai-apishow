@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: node/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Frontend
+        run: |
+          pnpm --dir frontend install --frozen-lockfile
+          pnpm --dir frontend lint
+          pnpm --dir frontend format:check
+          pnpm --dir frontend test
+          pnpm --dir frontend build
+
+      - name: Java
+        run: mvn -B -f java/pom.xml verify -Dgpg.skip=true
+
+      - name: Node
+        run: |
+          npm ci --prefix node
+          npm run build --prefix node
+          npm test --prefix node
+
+      - name: Legal files and versions
+        run: |
+          node scripts/sync-legal.mjs
+          node scripts/check-versions.mjs
+          git diff --exit-code
