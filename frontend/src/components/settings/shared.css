@@ -120,17 +120,6 @@
 }
 
 /* 基础设置 */
-.base-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-.base-field {
-  padding: 0;
-}
-.base-field:last-child {
-  padding-bottom: 0;
-}
 .base-label {
   display: block;
   font-size: var(--as-fs-secondary);
@@ -143,36 +132,6 @@
   font-size: var(--as-fs-aux);
   line-height: 1.6;
   color: var(--as-text-tertiary);
-}
-.theme-seg {
-  display: inline-flex;
-  gap: 3px;
-  padding: 3px;
-  background: var(--as-bg-subtle);
-  border-radius: var(--as-radius);
-}
-.theme-seg button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 18px;
-  font-size: var(--as-fs-secondary);
-  font-weight: 500;
-  color: var(--as-text-secondary);
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  transition:
-    background var(--as-duration),
-    color var(--as-duration);
-}
-.theme-seg button.active {
-  color: var(--as-primary);
-  background: var(--as-bg);
-  box-shadow: var(--as-shadow-sm);
-  font-weight: 600;
 }
 
 @media (max-width: 640px) {

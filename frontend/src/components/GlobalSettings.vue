@@ -38,10 +38,9 @@ type Tab = "auth" | "headers" | "base";
 const visible = ref(false);
 const tab = ref<Tab>("auth");
 
-// 手动编辑区复用全部安全方案；摘要与输入控件分别承担状态展示和修改职责
-const manualOpen = ref(false);
-// 已配置时默认折叠登录表单；仅点击“更新令牌”后展开
-const authEditing = ref(false);
+// 授权编辑区：未配置时默认粘贴令牌，已有凭据时默认收起
+type AuthEditor = "manual" | "fetch" | null;
+const authEditor = ref<AuthEditor>(null);
 const justFetched = ref(false);
 const revealCredentials = ref(false);
 
@@ -63,6 +62,7 @@ watch(visible, (open) => {
   }
 });
 const credentialSummaryRef = ref<HTMLElement>();
+const manualListRef = ref<HTMLElement>();
 
 interface SchemeItem {
   name: string;
@@ -125,7 +125,7 @@ async function clearAuth() {
   clearAuthValues();
   clearCredentialOrigins();
   justFetched.value = false;
-  authEditing.value = false;
+  authEditor.value = "manual";
   for (const item of schemeList.value) {
     authValuesDraft[item.name] = "";
     basicUsers[item.name] = "";
@@ -136,9 +136,7 @@ async function clearAuth() {
 const configuredAuthCount = computed(() => Object.keys(authValues.value).length);
 const configuredSchemes = computed(() => schemeList.value.filter((item) => authValues.value[item.name]?.trim()));
 const hasFetchableAuth = computed(() => fetchTargets.value.some((name) => authValues.value[name]));
-const authCollapsed = computed(() => !!primaryItem.value && configuredAuthCount.value > 0 && !authEditing.value);
-// 首次可直接使用手动入口；已保存后仅在摘要状态展开，避免与更新表单并存
-const showManualEditor = computed(() => !primaryItem.value || (manualOpen.value && !authEditing.value));
+const showManualEditor = computed(() => !primaryItem.value || authEditor.value === "manual");
 const credentialRows = computed(() =>
   configuredSchemes.value.map((item) => ({
     item,
@@ -301,35 +299,52 @@ function disableCaptcha(item: SchemeItem) {
   st.code = "";
   st.error = "";
 }
+function onCaptchaEnabledChange(item: SchemeItem, value: boolean | string | number) {
+  if (value) enableCaptcha(item);
+  else disableCaptcha(item);
+}
+function onCaptchaConfigChange(item: SchemeItem) {
+  persistTokenFetchConfig(item);
+  const st = tokenFetchCaptchaState(item);
+  st.id = "";
+  st.image = "";
+  st.code = "";
+  st.error = "";
+  if (tokenFetchConfig(item).captcha.enabled) loadCaptcha(item);
+}
 /**
  * 进入授权页时加载验证码：已开启则刷新一张新图，未开启则跳过
  */
 function ensureCaptchas(refresh = false) {
   const item = primaryItem.value;
-  if (!item || authCollapsed.value || !tokenFetchConfig(item).captcha.enabled) return;
+  if (!item || authEditor.value !== "fetch" || !tokenFetchConfig(item).captcha.enabled) return;
   if (refresh || !tokenFetchCaptchaState(item).image) loadCaptcha(item);
 }
 watch(tab, (t) => {
-  if (t === "auth" && visible.value && !authCollapsed.value) ensureCaptchas();
+  if (t === "auth" && visible.value && authEditor.value === "fetch") ensureCaptchas();
 });
 
-function editCredentials() {
-  justFetched.value = false;
-  revealCredentials.value = false;
-  if (authCollapsed.value) manualOpen.value = true;
-  else manualOpen.value = false;
+function focusManualEditor() {
+  nextTick(() => manualListRef.value?.querySelector<HTMLInputElement>("input")?.focus());
 }
 
-function startTokenUpdate() {
-  manualOpen.value = false;
-  authEditing.value = !authEditing.value;
+function openAuthEditor(editor: Exclude<AuthEditor, null>) {
   justFetched.value = false;
-  if (authEditing.value) {
+  revealCredentials.value = false;
+  authEditor.value = editor;
+  if (editor === "fetch") {
     nextTick(() => {
       ensureCaptchas(true);
       usernameInputRef.value?.focus();
     });
+    return;
   }
+  focusManualEditor();
+}
+
+function toggleAuthEditor(editor: Exclude<AuthEditor, null>) {
+  if (authEditor.value === editor) authEditor.value = null;
+  else openAuthEditor(editor);
 }
 
 function isSecretParam(key: string): boolean {
@@ -408,6 +423,7 @@ async function fetchNow(item: SchemeItem) {
       setCredentialOrigin(name, "auto");
     }
     justFetched.value = true;
+    authEditor.value = null;
     tokenFetchStatus[item.name] = null;
     await nextTick();
     credentialSummaryRef.value?.focus({ preventScroll: true });
@@ -454,20 +470,13 @@ function open(target: Tab = "auth") {
       authValuesDraft[item.name] = saved;
     }
   }
-  // 已配置时展示凭据卡，而不是继续占据登录表单；手动输入只在用户主动展开时出现
-  manualOpen.value = !primaryItem.value;
-  authEditing.value = false;
+  // 未配置时直接粘贴令牌；已有凭据时先展示摘要
+  authEditor.value = credentialRows.value.length ? null : "manual";
   justFetched.value = false;
   revealCredentials.value = false;
   for (const item of schemeList.value) tokenFetchStatus[item.name] = null;
   visible.value = true;
-  // 首次未配置时自动加载已启用的验证码；已配置后重新打开保持摘要，不重复刷新
-  if (target === "auth" && primaryItem.value && configuredAuthCount.value === 0) {
-    nextTick(() => {
-      ensureCaptchas(true);
-      usernameInputRef.value?.focus();
-    });
-  }
+  if (target === "auth" && configuredAuthCount.value === 0) nextTick(focusManualEditor);
 }
 
 defineExpose({ open });
@@ -515,6 +524,34 @@ onUnmounted(() => {
           <el-checkbox :model-value="rememberAuth" @change="onRememberAuthChange">{{
             t("gs.auth.remember")
           }}</el-checkbox>
+        </div>
+
+        <div
+          v-if="primaryItem && (!credentialRows.length || authEditor)"
+          class="auth-mode"
+          role="tablist"
+          :aria-label="t('gs.token.modeAria')"
+        >
+          <button
+            type="button"
+            role="tab"
+            :class="{ active: authEditor === 'manual' }"
+            :aria-selected="authEditor === 'manual'"
+            aria-controls="gs-manual-panel"
+            @click="openAuthEditor('manual')"
+          >
+            <el-icon><EditPen /></el-icon>{{ t("gs.token.pasteToken") }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :class="{ active: authEditor === 'fetch' }"
+            :aria-selected="authEditor === 'fetch'"
+            aria-controls="gs-fetch-panel"
+            @click="openAuthEditor('fetch')"
+          >
+            <el-icon><Key /></el-icon>{{ t("gs.token.loginMode") }}
+          </button>
         </div>
 
         <!-- 已配置时直接呈现凭据，不再让用户读成功提示猜测请求是否携带 -->
@@ -584,14 +621,14 @@ onUnmounted(() => {
               <span>{{ row.item.name }} · {{ row.lifetime.text }}</span>
             </span>
           </div>
-          <div v-if="hasFetchableAuth" class="credential-actions">
-            <button type="button" class="gs-action-btn" @click="startTokenUpdate">
-              <el-icon><Close v-if="authEditing" /><Refresh v-else /></el-icon
-              >{{ authCollapsed ? t("gs.auth.updateToken") : t("gs.auth.cancelUpdate") }}
+          <div v-if="primaryItem" class="credential-actions">
+            <button v-if="hasFetchableAuth" type="button" class="gs-action-btn" @click="toggleAuthEditor('fetch')">
+              <el-icon><Close v-if="authEditor === 'fetch'" /><Refresh v-else /></el-icon
+              >{{ authEditor === "fetch" ? t("gs.auth.cancelUpdate") : t("gs.auth.updateToken") }}
             </button>
-            <button type="button" class="gs-action-btn" @click="editCredentials">
+            <button type="button" class="gs-action-btn" @click="toggleAuthEditor('manual')">
               <el-icon><EditPen /></el-icon
-              >{{ showManualEditor ? t("gs.auth.collapseEdit") : t("gs.auth.editCredentials") }}
+              >{{ authEditor === "manual" ? t("gs.auth.collapseEdit") : t("gs.auth.editCredentials") }}
             </button>
           </div>
           <p class="credential-persistence">
@@ -599,8 +636,8 @@ onUnmounted(() => {
           </p>
         </div>
 
-        <!-- 获取令牌：登录配置独立分区，成功或已有凭据后默认折叠 -->
-        <div v-if="primaryItem && !authCollapsed" class="tf-fetch">
+        <!-- 登录获取：验证码与端点配置均在此模式内完成 -->
+        <div v-if="primaryItem && authEditor === 'fetch'" id="gs-fetch-panel" role="tabpanel" class="tf-fetch">
           <div class="tf-fetch-head">
             <span class="tf-fetch-title">{{ configuredAuthCount ? t("gs.token.update") : t("gs.token.fetch") }}</span>
             <span class="tf-fetch-subtitle">{{ t("gs.token.subtitle") }}</span>
@@ -640,13 +677,22 @@ onUnmounted(() => {
           <div v-if="!tokenFetchConfig(tokenFetchItem).endpoint.trim()" class="tf-endpoint-tip">
             <el-icon><InfoFilled /></el-icon>{{ t("gs.token.endpointRequired") }}
           </div>
-          <div v-if="!tokenFetchConfig(tokenFetchItem).captcha.enabled" class="tf-captcha-entry">
+          <div class="tf-captcha-head">
+            <span class="tf-captcha-title">{{ t("gs.captcha.enabled") }}</span>
+            <el-switch
+              :model-value="tokenFetchConfig(tokenFetchItem).captcha.enabled"
+              :aria-label="t('gs.captcha.enabled')"
+              @change="onCaptchaEnabledChange(tokenFetchItem, $event)"
+            />
             <button
-              class="tf-captcha-toggle"
-              :title="t('gs.token.captchaToggleTip')"
-              @click="enableCaptcha(tokenFetchItem)"
+              class="gs-link"
+              :aria-expanded="!!tokenFetchCaptchaConfigOpen[tokenFetchItem.name]"
+              aria-controls="tf-captcha-config"
+              @click="
+                tokenFetchCaptchaConfigOpen[tokenFetchItem.name] = !tokenFetchCaptchaConfigOpen[tokenFetchItem.name]
+              "
             >
-              <el-icon><Picture /></el-icon>{{ t("gs.token.captchaToggle") }}
+              <el-icon><Setting /></el-icon>{{ t("gs.captcha.config") }}
             </button>
           </div>
           <div v-if="tokenFetchConfig(tokenFetchItem).captcha.enabled" class="tf-captcha-row">
@@ -680,35 +726,18 @@ onUnmounted(() => {
             >
               <el-icon><Refresh /></el-icon>
             </button>
-            <button
-              class="as-icon-btn"
-              :title="t('gs.captcha.hide')"
-              :aria-label="t('gs.captcha.hide')"
-              @click="disableCaptcha(tokenFetchItem)"
-            >
-              <el-icon><Close /></el-icon>
-            </button>
           </div>
-          <!-- 图片加载失败时给出配置入口，正常使用不出现 -->
           <p
             v-if="tokenFetchConfig(tokenFetchItem).captcha.enabled && tokenFetchCaptchaState(tokenFetchItem).error"
             class="tf-captcha-error"
           >
-            <span>{{ tokenFetchCaptchaState(tokenFetchItem).error }}</span>
-            <button
-              class="gs-link"
-              @click="
-                tokenFetchCaptchaConfigOpen[tokenFetchItem.name] = !tokenFetchCaptchaConfigOpen[tokenFetchItem.name]
-              "
-            >
-              {{ t("gs.captcha.config") }}
-            </button>
+            {{ tokenFetchCaptchaState(tokenFetchItem).error }}
           </p>
-          <!-- 验证码接口配置：内联在验证码行下方，仅失败路径可达 -->
           <div
+            id="tf-captcha-config"
             v-if="
-              tokenFetchConfig(tokenFetchItem).captcha.enabled &&
-              (tokenFetchCaptchaState(tokenFetchItem).error || tokenFetchCaptchaConfigOpen[tokenFetchItem.name])
+              tokenFetchCaptchaConfigOpen[tokenFetchItem.name] ||
+              (tokenFetchConfig(tokenFetchItem).captcha.enabled && tokenFetchCaptchaState(tokenFetchItem).error)
             "
             class="tf-captcha-cfg"
           >
@@ -718,19 +747,19 @@ onUnmounted(() => {
                 class="cfg-span"
                 v-model="tokenFetchConfig(tokenFetchItem).captcha.endpoint"
                 :placeholder="t('gs.captcha.endpointExample')"
-                @change="persistTokenFetchConfig(tokenFetchItem)"
+                @change="onCaptchaConfigChange(tokenFetchItem)"
               />
               <label class="tf-label">{{ t("gs.captcha.idKey") }}</label>
               <el-input
                 v-model="tokenFetchConfig(tokenFetchItem).captcha.idKey"
                 placeholder="captchaId"
-                @change="persistTokenFetchConfig(tokenFetchItem)"
+                @change="onCaptchaConfigChange(tokenFetchItem)"
               />
               <label class="tf-label">{{ t("gs.captcha.codeKey") }}</label>
               <el-input
                 v-model="tokenFetchConfig(tokenFetchItem).captcha.codeKey"
                 placeholder="captchaCode"
-                @change="persistTokenFetchConfig(tokenFetchItem)"
+                @change="onCaptchaConfigChange(tokenFetchItem)"
               />
             </div>
           </div>
@@ -773,58 +802,55 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- 直接粘贴令牌：无获取能力时默认展开，已配置时可主动查看/编辑 -->
-        <button
-          v-if="primaryItem && !credentialRows.length"
-          type="button"
-          class="gs-subtoggle"
-          :aria-expanded="manualOpen"
-          @click="manualOpen = !manualOpen"
-        >
-          {{ manualOpen ? t("gs.token.collapseManual") : t("gs.token.pasteToken") }}
-        </button>
-        <!-- 手动编辑：与更新令牌互斥，不重复展示两套表单 -->
-        <div v-if="showManualEditor" class="manual-list">
-          <div v-for="item in schemeList" :key="item.name" class="scheme">
-            <div class="scheme-head">
-              <span class="scheme-name">{{ item.name }}</span>
-              <span class="scheme-loc">{{ schemeLocation(item) }}</span>
-              <span v-if="authValues[item.name]" class="scheme-on">{{ t("common.configured") }}</span>
+        <!-- 粘贴令牌：默认模式，已有令牌无需配置登录端点 -->
+        <div v-if="showManualEditor" id="gs-manual-panel" role="tabpanel" class="manual-editor">
+          <div class="manual-head">
+            <span class="manual-title">{{ t("gs.token.pasteToken") }}</span>
+            <span class="manual-subtitle">{{ t("gs.token.pasteTip") }}</span>
+          </div>
+          <div ref="manualListRef" class="manual-list">
+            <div v-for="item in schemeList" :key="item.name" class="scheme">
+              <div class="scheme-head">
+                <span class="scheme-name">{{ item.name }}</span>
+                <span class="scheme-loc">{{ schemeLocation(item) }}</span>
+                <span v-if="authValues[item.name]" class="scheme-on">{{ t("common.configured") }}</span>
+              </div>
+              <div v-if="item.scheme.description" class="scheme-desc">{{ item.scheme.description }}</div>
+              <template v-if="isBasic(item)">
+                <el-input
+                  v-model="basicUsers[item.name]"
+                  :placeholder="t('common.username')"
+                  class="scheme-input"
+                  @change="saveAuth(item)"
+                />
+                <el-input
+                  v-model="basicPasswords[item.name]"
+                  type="password"
+                  show-password
+                  :placeholder="t('common.password')"
+                  class="scheme-input"
+                  @change="saveAuth(item)"
+                />
+              </template>
+              <el-input
+                v-else
+                v-model="authValuesDraft[item.name]"
+                :type="isSecret(item) ? 'password' : 'text'"
+                :show-password="isSecret(item)"
+                :autocomplete="isSecret(item) ? 'new-password' : 'off'"
+                :placeholder="placeholder(item)"
+                class="scheme-input"
+                clearable
+                @change="saveAuth(item)"
+              />
             </div>
-            <div v-if="item.scheme.description" class="scheme-desc">{{ item.scheme.description }}</div>
-            <template v-if="isBasic(item)">
-              <el-input
-                v-model="basicUsers[item.name]"
-                :placeholder="t('common.username')"
-                class="scheme-input"
-                @change="saveAuth(item)"
-              />
-              <el-input
-                v-model="basicPasswords[item.name]"
-                type="password"
-                show-password
-                :placeholder="t('common.password')"
-                class="scheme-input"
-                @change="saveAuth(item)"
-              />
-            </template>
-            <el-input
-              v-else
-              v-model="authValuesDraft[item.name]"
-              :type="isSecret(item) ? 'password' : 'text'"
-              :show-password="isSecret(item)"
-              :placeholder="placeholder(item)"
-              class="scheme-input"
-              clearable
-              @change="saveAuth(item)"
-            />
           </div>
         </div>
 
         <!-- 高级设置：获取段的自定义面板，展开后滚动到可见位置 -->
         <div
           id="tf-advanced-panel"
-          v-if="primaryItem && !authCollapsed"
+          v-if="primaryItem && authEditor === 'fetch'"
           v-show="tokenFetchAdvancedOpen[tokenFetchItem.name]"
           ref="advPanelRef"
           class="tf-panel"
@@ -909,7 +935,11 @@ onUnmounted(() => {
 
     <template #footer>
       <div class="gs-footer">
-        <button v-if="tab === 'auth' && schemeList.length" class="gs-link danger" @click="clearAuth">
+        <button
+          v-if="tab === 'auth' && schemeList.length && configuredAuthCount"
+          class="gs-link danger"
+          @click="clearAuth"
+        >
           <el-icon><Delete /></el-icon>{{ t("gs.auth.clearTitle") }}
         </button>
         <el-button type="primary" @click="visible = false">{{ t("common.done") }}</el-button>
@@ -954,6 +984,46 @@ onUnmounted(() => {
 }
 .gs-auth-state.is-on {
   color: var(--as-success-text);
+}
+
+/* 授权方式：两种入口同等可见，默认粘贴令牌 */
+.auth-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 3px;
+  background: var(--as-bg-subtle);
+  border: 1px solid var(--as-border-soft);
+  border-radius: var(--as-radius);
+}
+.auth-mode button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: var(--as-fs-secondary);
+  font-weight: 500;
+  color: var(--as-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background var(--as-duration),
+    color var(--as-duration);
+}
+.auth-mode button:hover {
+  color: var(--as-text);
+}
+.auth-mode button.active {
+  font-weight: 600;
+  color: var(--as-primary);
+  background: var(--as-primary-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--as-primary) 25%, transparent);
 }
 
 /* 已保存凭据：真正的请求头预览代替成功提示 */
@@ -1114,27 +1184,32 @@ onUnmounted(() => {
   line-height: 1.6;
   color: var(--as-text-tertiary);
 }
-/* 直接粘贴令牌：独立次要入口，避免与登录按钮粘连 */
-.gs-subtoggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 16px;
-  padding: 0;
-  font: inherit;
-  font-size: var(--as-fs-aux);
-  font-weight: 500;
-  color: var(--as-primary);
-  background: transparent;
-  border: none;
-  cursor: pointer;
+/* 粘贴令牌：默认授权方式，登录获取不抢占主流程 */
+.manual-editor {
+  margin-top: 12px;
+  padding: 16px;
+  background: var(--as-bg-subtle);
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius-lg);
 }
-.gs-subtoggle:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.manual-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.manual-title {
+  font-size: var(--as-fs-body);
+  font-weight: 600;
+  color: var(--as-text);
+}
+.manual-subtitle {
+  font-size: var(--as-fs-aux);
+  line-height: 1.5;
+  color: var(--as-text-tertiary);
 }
 .manual-list {
-  margin-top: 10px;
+  margin-top: 0;
 }
 
 .gs-tabs {
@@ -1251,7 +1326,7 @@ onUnmounted(() => {
 
 /* 获取令牌：主流程 */
 .tf-fetch {
-  margin-top: 20px;
+  margin-top: 12px;
   padding: 20px;
   background: var(--as-bg-subtle);
   border: 1px solid var(--as-border);
@@ -1406,32 +1481,27 @@ onUnmounted(() => {
   transform: rotate(180deg);
 }
 
-/* 验证码入口：明确的按钮形态，避免用户忽略可点击区域 */
-.tf-captcha-entry {
+/* 验证码：开关与设置入口常驻，避免配置藏在失败路径里 */
+.tf-captcha-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
+  gap: 10px;
+  min-height: 32px;
+  margin: 0 0 10px;
 }
-.tf-captcha-toggle {
+.tf-captcha-title {
+  font-size: var(--as-fs-secondary);
+  font-weight: 500;
+  color: var(--as-text-secondary);
+}
+.tf-captcha-head :deep(.el-switch) {
+  flex-shrink: 0;
+}
+.tf-captcha-head .gs-link {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
-  font-size: var(--as-fs-aux);
-  font-weight: 500;
-  color: var(--as-primary);
-  background: var(--as-primary-soft);
-  border: 1px dashed color-mix(in srgb, var(--as-primary) 50%, transparent);
-  border-radius: var(--as-radius);
-  cursor: pointer;
-  transition:
-    background var(--as-duration),
-    border-color var(--as-duration);
-}
-.tf-captcha-toggle:hover {
-  background: color-mix(in srgb, var(--as-primary) 16%, transparent);
-  border-color: var(--as-primary);
+  gap: 4px;
+  margin-left: auto;
 }
 
 /* 验证码行 */
@@ -1439,7 +1509,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 14px 0;
+  margin: 10px 0 12px;
 }
 .tf-captcha-img {
   width: 120px;
@@ -1481,16 +1551,12 @@ onUnmounted(() => {
   min-width: 0;
 }
 .tf-captcha-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   margin: 0 0 8px;
   font-size: var(--as-fs-aux);
   line-height: 1.5;
   color: var(--as-danger-text);
 }
-/* 验证码接口配置：内联面板，仅在加载失败或点行内设置图标时出现 */
+/* 验证码接口配置：开关旁可主动展开，失败时自动显示 */
 .tf-captcha-cfg {
   margin-bottom: 8px;
   padding: 10px;
@@ -1607,6 +1673,15 @@ onUnmounted(() => {
   .gs-tabs button {
     gap: 4px;
     padding: 0 6px;
+  }
+  .auth-mode button {
+    padding: 0 8px;
+  }
+  .manual-editor {
+    padding: 12px;
+  }
+  .tf-captcha-head {
+    flex-wrap: wrap;
   }
   .gs-auth-controls {
     align-items: flex-start;

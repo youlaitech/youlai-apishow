@@ -8,7 +8,7 @@
 import { ref, computed, defineAsyncComponent } from "vue";
 import { useI18n } from "vue-i18n";
 import type { OpenAPIDocument, Operation, Schema } from "@/types/openapi";
-import { getMediaTypeExample, generateExampleJson } from "@/utils/schema";
+import { getMediaTypeExample, generateExampleJson, pickMediaType } from "@/utils/schema";
 import { highlightJson, highlightJsonWithComments } from "@/utils/json-highlight";
 import { getSchemaCommentMap } from "@/utils/schema-comments";
 import { copyWithFeedback as copyText } from "@/utils/copy";
@@ -66,12 +66,15 @@ const authWarningText = computed(() => (authExpired.value ? t("ep.auth.expiredTi
 const responses = computed(() => {
   const r = props.operation.responses;
   if (!r) return [];
-  return Object.entries(r).map(([code, resp]) => ({
-    code,
-    description: resp.description || "",
-    schema: resp.content?.["application/json"]?.schema as Schema | undefined,
-    example: getMediaTypeExample(resp.content?.["application/json"]),
-  }));
+  return Object.entries(r).map(([code, resp]) => {
+    const media = pickMediaType(resp.content);
+    return {
+      code,
+      description: resp.description || "",
+      schema: media?.schema as Schema | undefined,
+      example: getMediaTypeExample(media),
+    };
+  });
 });
 
 // 全部响应都只有状态码与描述时排成两列，避免每个占一整行
