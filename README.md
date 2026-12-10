@@ -37,13 +37,24 @@ npm install @apishow/apishow
 npx @apishow/apishow --spec ./openapi.json
 ```
 
+## Screenshots
+
+| Authorization | Header auto-fill |
+| --- | --- |
+| ![Global authorization settings](docs/screenshots/apishow-auth-settings.png) | ![Authorization header filled automatically](docs/screenshots/apishow-auth-header.png) |
+
+| Saved authorization | Export |
+| --- | --- |
+| ![Saved authorization](docs/screenshots/apishow-auth-saved.png) | ![Export to Word or Markdown](docs/screenshots/apishow-export.png) |
+
 ## Features
 
 - Grouped navigation — tags with `x-group` sub-groups, keyword search (`/` focuses the search box)
 - Schema view — parameter tables, request bodies and responses; local `$ref`, `allOf`, `oneOf` / `anyOf`, circular references
 - Live debugging — requests are sent from the page origin; auth values, global headers, base URL and request history stay in the browser
+- Authorization — obtain a token from a login endpoint or paste one; save it in the browser and fill the `Authorization` header automatically
 - Request code — cURL, PowerShell, JavaScript, TypeScript, Java, Python, Go, PHP, HTTP
-- Export — selected tags or endpoints to Markdown or Word; raw OpenAPI JSON view, copy and download
+- Export — select tags or endpoints and export to Word or Markdown; raw OpenAPI JSON view, copy and download
 - Theme — light and dark, persisted together with the collapsed group state
 - Language — Chinese and English UI, including Element Plus components; the choice is saved in the browser
 

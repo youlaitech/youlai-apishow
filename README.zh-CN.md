@@ -37,13 +37,24 @@ npm install @apishow/apishow
 npx @apishow/apishow --spec ./openapi.json
 ```
 
+## 界面截图
+
+| 授权设置 | Authorization 自动填充 |
+| --- | --- |
+| ![全局授权设置](docs/screenshots/apishow-auth-settings.png) | ![自动填充 Authorization 请求头](docs/screenshots/apishow-auth-header.png) |
+
+| 授权已保存 | 导出文档 |
+| --- | --- |
+| ![授权已保存](docs/screenshots/apishow-auth-saved.png) | ![导出 Word 或 Markdown](docs/screenshots/apishow-export.png) |
+
 ## 功能
 
 - 分组导航 —— 标签与 `x-group` 二级分组，关键词搜索（`/` 聚焦搜索框）
 - Schema 查看 —— 参数表、请求体与响应结构；解析本地 `$ref`、`allOf`、`oneOf` / `anyOf`，并提示循环引用
 - 在线调试 —— 请求由页面同源发出；鉴权值、全局请求头、Base URL 与请求历史保存在浏览器
+- 授权 —— 通过登录接口获取令牌或直接粘贴令牌，保存后自动填充 `Authorization` 请求头
 - 请求代码 —— cURL、PowerShell、JavaScript、TypeScript、Java、Python、Go、PHP、HTTP
-- 导出 —— 按标签或接口导出 Markdown 与 Word；OpenAPI JSON 全文查看、复制与下载
+- 导出 —— 选择标签或接口导出 Word 或 Markdown；OpenAPI JSON 全文查看、复制与下载
 - 主题 —— 明暗主题，与分组折叠状态一起持久化
 - 语言 —— 中文与英文界面，含 Element Plus 组件文案；选择保存在浏览器
 
