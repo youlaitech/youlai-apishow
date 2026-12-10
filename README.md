@@ -39,13 +39,13 @@ npx @apishow/apishow --spec ./openapi.json
 
 ## Screenshots
 
-| Authorization | Header auto-fill |
+| Saved authorization | Header auto-fill |
 | --- | --- |
-| ![Global authorization settings](docs/screenshots/apishow-auth-settings.png) | ![Authorization header filled automatically](docs/screenshots/apishow-auth-header.png) |
+| ![Saved authorization](docs/screenshots/apishow-auth-saved.png) | ![Authorization header filled automatically](docs/screenshots/apishow-auth-header.png) |
 
-| Saved authorization | Export |
+| Response field comments | Export |
 | --- | --- |
-| ![Saved authorization](docs/screenshots/apishow-auth-saved.png) | ![Export to Word or Markdown](docs/screenshots/apishow-export.png) |
+| ![Response field comments in debug output](docs/screenshots/apishow-response-comments.png) | ![Export to Word or Markdown](docs/screenshots/apishow-export.png) |
 
 ## Features
 

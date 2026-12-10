@@ -39,13 +39,13 @@ npx @apishow/apishow --spec ./openapi.json
 
 ## 界面截图
 
-| 授权设置 | Authorization 自动填充 |
+| 授权已保存 | Authorization 自动填充 |
 | --- | --- |
-| ![全局授权设置](docs/screenshots/apishow-auth-settings.png) | ![自动填充 Authorization 请求头](docs/screenshots/apishow-auth-header.png) |
+| ![授权已保存](docs/screenshots/apishow-auth-saved.png) | ![自动填充 Authorization 请求头](docs/screenshots/apishow-auth-header.png) |
 
-| 授权已保存 | 导出文档 |
+| 响应字段注释 | 导出文档 |
 | --- | --- |
-| ![授权已保存](docs/screenshots/apishow-auth-saved.png) | ![导出 Word 或 Markdown](docs/screenshots/apishow-export.png) |
+| ![调试响应中的字段注释](docs/screenshots/apishow-response-comments.png) | ![导出 Word 或 Markdown](docs/screenshots/apishow-export.png) |
 
 ## 功能
 
