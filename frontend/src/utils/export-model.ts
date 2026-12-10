@@ -1,6 +1,6 @@
 import type { OpenAPIDocument, Schema } from "@/types/openapi";
 import type { ApiGroup, ApiItem } from "./api-grouping";
-import { getMediaTypeExample } from "@/utils/schema";
+import { getMediaTypeExample, pickMediaType } from "@/utils/schema";
 import { formatExample } from "./request";
 import { language } from "@/stores/ui";
 import { t } from "@/lang";
@@ -35,6 +35,12 @@ export interface ExportResponse {
   example: string;
 }
 
+/** 非 2xx 响应：只留状态码与说明，字段结构统一在文档级的通用响应结构里说明 */
+export interface ExportError {
+  code: string;
+  description: string;
+}
+
 /** 单个接口 */
 export interface ExportApi {
   method: string;
@@ -46,6 +52,7 @@ export interface ExportApi {
   params: ExportParamGroup[];
   body?: ExportBody;
   responses: ExportResponse[];
+  errors: ExportError[];
 }
 
 /** 一个分组（保留二级分组作为小节标题） */
@@ -69,6 +76,11 @@ export interface ExportDocument {
   generatedAt: string;
   groups: ExportGroup[];
   apiCount: number;
+  /** 文档内出现过的非 2xx 状态码与它们共用的字段结构 */
+  commonErrors: {
+    codes: ExportError[];
+    fields: ExportField[];
+  };
 }
 
 function schemaType(schema: Schema | undefined): string {
@@ -157,8 +169,8 @@ function toExportApi(item: ApiItem, doc: OpenAPIDocument | null, baseUrl: string
   const jsonContent = op.requestBody?.content?.["application/json"];
   const bodySchema = mediaSchema(item);
   const bodyExample = formatExample(getMediaTypeExample(jsonContent));
-  const responses = Object.entries(op.responses || {}).map(([code, resp]) => {
-    const media = resp.content?.["application/json"];
+  const allResponses = Object.entries(op.responses || {}).map(([code, resp]) => {
+    const media = pickMediaType(resp.content);
     const example = formatExample(getMediaTypeExample(media));
     return {
       code,
@@ -182,7 +194,39 @@ function toExportApi(item: ApiItem, doc: OpenAPIDocument | null, baseUrl: string
           example: bodyExample === "{}" ? "" : bodyExample,
         }
       : undefined,
-    responses,
+    responses: allResponses.filter((resp) => resp.code.startsWith("2")),
+    errors: allResponses
+      .filter((resp) => !resp.code.startsWith("2"))
+      .map(({ code, description }) => ({ code, description })),
+  };
+}
+
+/** 汇总非 2xx 响应：状态码去重，字段结构取出现最多的那一份 */
+function createErrorCollector(doc: OpenAPIDocument | null) {
+  const codes = new Map<string, string>();
+  const signatures = new Map<string, { count: number; fields: ExportField[] }>();
+  return {
+    collect(item: ApiItem) {
+      for (const [code, resp] of Object.entries(item.operation.responses || {})) {
+        if (code.startsWith("2")) continue;
+        if (!codes.has(code)) codes.set(code, resp.description || "");
+        const fields = schemaFields(pickMediaType(resp.content)?.schema, doc);
+        if (!fields.length) continue;
+        const signature = fields.map((f) => `${f.name}:${f.type}`).join("|");
+        const known = signatures.get(signature);
+        if (known) known.count += 1;
+        else signatures.set(signature, { count: 1, fields });
+      }
+    },
+    result() {
+      const most = [...signatures.values()].sort((a, b) => b.count - a.count)[0];
+      return {
+        codes: [...codes.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([code, description]) => ({ code, description })),
+        fields: most?.fields || [],
+      };
+    },
   };
 }
 
@@ -212,17 +256,19 @@ export function buildExportDocument(
   const tagSet = new Set(scope.tags || []);
   const apiSet = new Set(scope.apiKeys || []);
   const exportGroups: ExportGroup[] = [];
+  const errorCollector = createErrorCollector(doc);
   let apiCount = 0;
 
   for (const group of groups) {
     if (tagSet.size && !tagSet.has(group.tag)) continue;
     const sections: ExportSection[] = [];
     for (const entry of group.entries) {
-      const items = entry.kind === "api" ? [entry.api] : entry.apis;
-      const apis = items
-        .filter((item) => !apiSet.size || apiSet.has(apiKey(item.method, item.path)))
-        .map((item) => toExportApi(item, doc, baseUrl));
-      if (!apis.length) continue;
+      const items = (entry.kind === "api" ? [entry.api] : entry.apis).filter(
+        (item) => !apiSet.size || apiSet.has(apiKey(item.method, item.path))
+      );
+      if (!items.length) continue;
+      for (const item of items) errorCollector.collect(item);
+      const apis = items.map((item) => toExportApi(item, doc, baseUrl));
       apiCount += apis.length;
       sections.push({ title: entry.kind === "api" ? "" : entry.name, apis });
     }
@@ -242,5 +288,6 @@ export function buildExportDocument(
     generatedAt: new Date().toLocaleString(language.value === "en" ? "en-US" : "zh-CN", { hour12: false }),
     groups: exportGroups,
     apiCount,
+    commonErrors: errorCollector.result(),
   };
 }

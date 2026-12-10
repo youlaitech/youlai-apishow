@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// 导出范围由打开入口决定，格式可选 Markdown 或 Word
+// 入口范围只用于初始化勾选，用户可在弹窗内跨分组调整
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import { Download } from "@element-plus/icons-vue";
+import { Download, Search } from "@element-plus/icons-vue";
 import FormatIcon from "./FormatIcon.vue";
 import type { OpenAPIDocument } from "@/types/openapi";
-import type { ApiGroup } from "@/utils/api-grouping";
+import type { ApiGroup, ApiItem } from "@/utils/api-grouping";
 import { apiKey, buildExportDocument, type ExportScope } from "@/utils/export-model";
 import { renderMarkdown } from "@/utils/export-markdown";
 import { renderWordHtml } from "@/utils/export-word";
@@ -35,6 +35,32 @@ const visible = computed({
 
 const totalApiCount = computed(() => props.groups.reduce((sum, group) => sum + group.apis.length, 0));
 const selectedKeys = ref<string[]>([]);
+const keyword = ref("");
+
+const selectedSet = computed(() => new Set(selectedKeys.value));
+
+/** 按关键词过滤后的分组与接口，全选与清空只作用于当前可见项 */
+const visibleGroups = computed(() => {
+  const query = keyword.value.trim().toLowerCase();
+  return props.groups
+    .map((group) => ({
+      group,
+      apis: query
+        ? group.apis.filter((api) =>
+            `${api.operation.summary || ""} ${api.method} ${api.path}`.toLowerCase().includes(query)
+          )
+        : group.apis,
+    }))
+    .filter((entry) => entry.apis.length);
+});
+
+function keysOf(apis: ApiItem[]): string[] {
+  return apis.map((api) => apiKey(api.method, api.path));
+}
+
+function selectedCountOf(apis: ApiItem[]): number {
+  return keysOf(apis).filter((key) => selectedSet.value.has(key)).length;
+}
 
 /** 按入口范围初始化勾选：标签范围展开为该组全部接口，空范围表示全部 */
 function initSelected() {
@@ -50,6 +76,7 @@ function initSelected() {
     }
   }
   selectedKeys.value = keys;
+  keyword.value = "";
 }
 
 watch(
@@ -60,36 +87,34 @@ watch(
   { immediate: true }
 );
 
-const effectiveScope = computed<ExportScope>(() => ({ ...props.scope, apiKeys: selectedKeys.value }));
+const effectiveScope = computed<ExportScope>(() => ({ apiKeys: selectedKeys.value }));
 
 const summary = computed(() => {
   if (!props.doc) return null;
   return buildExportDocument(props.doc, props.groups, props.baseUrl, effectiveScope.value);
 });
 
-function isGroupChecked(group: ApiGroup): boolean {
-  return group.apis.every((api) => selectedKeys.value.includes(apiKey(api.method, api.path)));
+function isGroupChecked(apis: ApiItem[]): boolean {
+  return apis.every((api) => selectedSet.value.has(apiKey(api.method, api.path)));
 }
 
-function isGroupIndeterminate(group: ApiGroup): boolean {
-  return !isGroupChecked(group) && group.apis.some((api) => selectedKeys.value.includes(apiKey(api.method, api.path)));
+function isGroupIndeterminate(apis: ApiItem[]): boolean {
+  return !isGroupChecked(apis) && apis.some((api) => selectedSet.value.has(apiKey(api.method, api.path)));
 }
 
-/** 全选当前范围内的接口 / 清空 */
+/** 全选当前可见的接口 / 清空当前可见的勾选 */
 function selectAll() {
-  const apiSet = new Set(props.scope?.apiKeys || []);
-  selectedKeys.value = props.groups
-    .filter((group) => !props.scope?.tags?.length || props.scope.tags.includes(group.tag))
-    .flatMap((group) => group.apis.map((api) => apiKey(api.method, api.path)))
-    .filter((key) => !apiSet.size || apiSet.has(key));
+  const visible = visibleGroups.value.flatMap((entry) => keysOf(entry.apis));
+  selectedKeys.value = [...new Set([...selectedKeys.value, ...visible])];
 }
 function clearAll() {
-  selectedKeys.value = [];
+  const visible = new Set(visibleGroups.value.flatMap((entry) => keysOf(entry.apis)));
+  selectedKeys.value = selectedKeys.value.filter((key) => !visible.has(key));
 }
 
 /** 整组勾选或取消 */
-function toggleGroup(group: ApiGroup, checked: unknown) {
-  const keys = group.apis.map((api) => apiKey(api.method, api.path));
+function toggleGroup(apis: ApiItem[], checked: unknown) {
+  const keys = keysOf(apis);
   if (checked === true) {
     selectedKeys.value = [...new Set([...selectedKeys.value, ...keys])];
   } else {
@@ -159,19 +184,27 @@ function doExport() {
             <el-button size="small" @click="clearAll">{{ t("export.clearSelection") }}</el-button>
           </div>
         </div>
+        <el-input v-model="keyword" class="apis-search" clearable :placeholder="t('export.searchPlaceholder')">
+          <template #prefix
+            ><el-icon><Search /></el-icon
+          ></template>
+        </el-input>
         <div class="apis-list">
-          <div v-for="group in groups" :key="group.tag" class="picker-group">
+          <div v-if="!visibleGroups.length" class="picker-empty">{{ t("export.noMatch") }}</div>
+          <div v-for="entry in visibleGroups" :key="entry.group.tag" class="picker-group">
             <el-checkbox
-              :model-value="isGroupChecked(group)"
-              :indeterminate="isGroupIndeterminate(group)"
-              @change="toggleGroup(group, $event)"
+              :model-value="isGroupChecked(entry.apis)"
+              :indeterminate="isGroupIndeterminate(entry.apis)"
+              @change="toggleGroup(entry.apis, $event)"
             >
-              <span class="picker-group-name">{{ group.name }}</span>
-              <span class="picker-group-count">{{ group.apis.length }}</span>
+              <span class="picker-group-name">{{ entry.group.name }}</span>
+              <span class="picker-group-count">{{
+                t("export.groupSelected", { selected: selectedCountOf(entry.apis), total: entry.apis.length })
+              }}</span>
             </el-checkbox>
             <div class="picker-apis">
               <el-checkbox
-                v-for="api in group.apis"
+                v-for="api in entry.apis"
                 :key="apiKey(api.method, api.path)"
                 v-model="selectedKeys"
                 :value="apiKey(api.method, api.path)"
@@ -191,7 +224,8 @@ function doExport() {
       <div class="export-footer">
         <el-button @click="visible = false">{{ t("common.cancel") }}</el-button>
         <el-button type="primary" :disabled="!selectedKeys.length" @click="doExport">
-          <el-icon><Download /></el-icon>{{ t("app.export.label") }}
+          <el-icon><Download /></el-icon
+          >{{ t("export.exportButton", { count: selectedKeys.length }, selectedKeys.length) }}
         </el-button>
       </div>
     </template>
@@ -323,6 +357,15 @@ function doExport() {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.apis-search {
+  max-width: 320px;
+}
+.picker-empty {
+  padding: 28px 0;
+  font-size: var(--as-fs-aux);
+  text-align: center;
+  color: var(--as-text-tertiary);
 }
 .apis-list {
   max-height: 360px;

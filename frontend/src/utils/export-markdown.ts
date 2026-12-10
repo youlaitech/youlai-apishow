@@ -7,13 +7,14 @@ function cell(value: string): string {
 
 function fieldTable(fields: ExportField[], withExample = false): string[] {
   if (!fields.length) return [];
-  const head = withExample
+  const showExample = withExample && fields.some((f) => f.example);
+  const head = showExample
     ? `| ${t("doc.field")} | ${t("doc.type")} | ${t("common.required")} | ${t("doc.description")} | ${t("common.example")} |`
     : `| ${t("doc.field")} | ${t("doc.type")} | ${t("common.required")} | ${t("doc.description")} |`;
-  const split = withExample ? "| --- | --- | --- | --- | --- |" : "| --- | --- | --- | --- |";
+  const split = showExample ? "| --- | --- | --- | --- | --- |" : "| --- | --- | --- | --- |";
   const rows = fields.map((f) => {
     const base = `| \`${cell(f.name)}\` | ${cell(f.type)} | ${f.required ? t("doc.yes") : t("doc.no")} | ${cell(f.description)}`;
-    return withExample ? `${base} | ${cell(f.example)} |` : `${base} |`;
+    return showExample ? `${base} | ${cell(f.example)} |` : `${base} |`;
   });
   return [head, split, ...rows, ""];
 }
@@ -40,7 +41,7 @@ function renderApi(api: ExportApi, level: string): string[] {
   if (api.body) {
     lines.push(`**${t("doc.requestBody")}**`, "");
     lines.push(t("doc.contentType", { type: `\`${api.body.contentType}\`` }), "");
-    lines.push(...fieldTable(api.body.fields));
+    lines.push(...fieldTable(api.body.fields, true));
     if (api.body.example) {
       lines.push(t("ep.requestExample"), "");
       lines.push(...codeBlock(api.body.example));
@@ -49,17 +50,27 @@ function renderApi(api: ExportApi, level: string): string[] {
 
   if (api.responses.length) {
     lines.push(`**${t("doc.response")}**`, "");
-    lines.push(`| ${t("doc.statusCode")} | ${t("doc.description")} |`, "| --- | --- |");
-    for (const resp of api.responses) {
-      lines.push(`| ${cell(resp.code)} | ${cell(resp.description)} |`);
-    }
-    lines.push("");
-    for (const resp of api.responses) {
-      if (!resp.fields.length && !resp.example) continue;
-      lines.push(`${level.replace("###", "####")} ${t("doc.codeResponse", { code: resp.code })}`, "");
-      lines.push(...fieldTable(resp.fields));
+    if (api.responses.length === 1) {
+      const resp = api.responses[0];
+      lines.push(`\`${resp.code}\` ${cell(resp.description)}`, "");
+      lines.push(...fieldTable(resp.fields, true));
       if (resp.example) lines.push(...codeBlock(resp.example));
+    } else {
+      lines.push(`| ${t("doc.statusCode")} | ${t("doc.description")} |`, "| --- | --- |");
+      for (const resp of api.responses) {
+        lines.push(`| ${cell(resp.code)} | ${cell(resp.description)} |`);
+      }
+      lines.push("");
+      for (const resp of api.responses) {
+        if (!resp.fields.length && !resp.example) continue;
+        lines.push(`**${t("doc.codeResponse", { code: resp.code })}**`, "");
+        lines.push(...fieldTable(resp.fields, true));
+        if (resp.example) lines.push(...codeBlock(resp.example));
+      }
     }
+  }
+  if (api.errors.length) {
+    lines.push(t("doc.otherResponses", { codes: api.errors.map((e) => e.code).join(" / ") }), "");
   }
   return lines;
 }
@@ -94,6 +105,18 @@ function renderToc(doc: ExportDocument): string[] {
   return lines;
 }
 
+function renderCommonErrors(doc: ExportDocument): string[] {
+  if (!doc.commonErrors.codes.length) return [];
+  const lines = [`## ${t("doc.commonErrors")}`, "", t("doc.commonErrorsTip"), ""];
+  lines.push(`| ${t("doc.statusCode")} | ${t("doc.description")} |`, "| --- | --- |");
+  for (const item of doc.commonErrors.codes) {
+    lines.push(`| ${cell(item.code)} | ${cell(item.description)} |`);
+  }
+  lines.push("");
+  lines.push(...fieldTable(doc.commonErrors.fields, true));
+  return lines;
+}
+
 /**
  * 生成 Markdown 文档
  *
@@ -109,6 +132,7 @@ export function renderMarkdown(doc: ExportDocument): string {
   meta.push(t("doc.apiCount", { count: doc.apiCount }));
   lines.push(`> ${meta.join(" · ")}`, "");
   lines.push(...renderToc(doc));
+  lines.push(...renderCommonErrors(doc));
   for (const group of doc.groups) {
     lines.push(...renderGroup(group), "");
   }
