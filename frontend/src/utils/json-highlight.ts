@@ -21,13 +21,13 @@ export function highlightJson(raw: string): string {
  * 在只读 JSON 示例的字段行尾追加 Schema 说明
  * 注释仅存在于生成的 HTML 中，原始 raw 始终为可解析、可复制的纯 JSON
  */
-export function highlightJsonWithComments(raw: string, comments: SchemaCommentMap): string {
+export function highlightJsonWithComments(raw: string, comments: SchemaCommentMap, indent = 2): string {
   const jsonStr = normalizeJson(raw);
   if (jsonStr === null) return escapeHtml(raw);
   return jsonStr
     .split("\n")
     .map((line) => {
-      const key = jsonLinePropertyKey(line);
+      const key = jsonLinePropertyKey(line, indent);
       const description = key ? comments[key] : undefined;
       const comment = description
         ? `<span class="json-schema-comment" title="${escapeHtml(description)}">  // ${escapeHtml(description)}</span>`

@@ -15,9 +15,10 @@ import { ElMessage } from "element-plus";
 import type { OpenAPIDocument, Operation } from "@/types/openapi";
 import { generateExampleJson, generateRealisticExample } from "@/utils/schema";
 import { generateRealisticValue } from "@/utils/mock-values";
-import { highlightJson, markSearchHits, escapeHtml } from "@/utils/json-highlight";
+import { highlightJson, highlightJsonWithComments, markSearchHits, escapeHtml } from "@/utils/json-highlight";
 import { copyWithFeedback as copyText } from "@/utils/copy";
-import { getSchemaCommentMap } from "@/utils/schema-comments";
+import { getSchemaCommentMap, getResponseCommentMap } from "@/utils/schema-comments";
+import { pickMediaType } from "@/utils/schema";
 import { trapTabKey } from "@/utils/focus-trap";
 import SchemaJsonEditor from "./SchemaJsonEditor.vue";
 import RequestCodePanel from "./RequestCodePanel.vue";
@@ -410,7 +411,25 @@ const responseSearch = ref("");
 const respScrollRef = ref<HTMLElement | null>(null);
 const hitIndex = ref(0);
 
-const highlightedBody = computed(() => markSearchHits(highlightJson(responseBody.value), responseSearch.value));
+/** 响应 data 字段说明：按本次状态码匹配 2xx schema，无匹配时取首个 2xx */
+const responseComments = computed(() => {
+  const responses = props.operation.responses || {};
+  const codes = Object.keys(responses).filter((code) => code.startsWith("2"));
+  const code = codes.find((c) => Number(c) === responseStatus.value) || codes[0];
+  if (!code) return {};
+  const media = pickMediaType(responses[code]?.content);
+  return getResponseCommentMap(media?.schema, props.doc);
+});
+
+const showResponseComments = ref(true);
+const highlightedBody = computed(() => {
+  const hasWrapper = /^\{\s*"code"\s*:/.test(responseBody.value.trim());
+  const html =
+    hasWrapper && showResponseComments.value
+      ? highlightJsonWithComments(responseBody.value, responseComments.value, 4)
+      : highlightJson(responseBody.value);
+  return markSearchHits(html, responseSearch.value);
+});
 const highlightedHeaders = computed(() => markSearchHits(escapeHtml(responseHeaders.value), responseSearch.value));
 const responseSize = computed(() => formatBytes(responseBody.value));
 
@@ -1059,6 +1078,17 @@ watch(
               </template>
             </div>
 
+            <button
+              v-if="responseTab === 'body' && responseStatus !== null"
+              type="button"
+              class="tool-btn"
+              :class="{ active: showResponseComments }"
+              :aria-pressed="showResponseComments"
+              :title="t('dd.body.schema')"
+              @click="showResponseComments = !showResponseComments"
+            >
+              <el-icon><Document /></el-icon>{{ t("dd.body.schema") }}
+            </button>
             <button v-if="copyTarget" type="button" class="tool-btn dd-copy" @click="copyText(copyTarget, copyTip)">
               <el-icon><CopyDocument /></el-icon>{{ t("common.copy") }}
             </button>

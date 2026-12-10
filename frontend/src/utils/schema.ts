@@ -96,6 +96,15 @@ export function getMediaTypeExample(mediaType: MediaType | undefined): unknown {
   return first?.value;
 }
 
+/**
+ * 取 content 里用于展示的媒体类型：优先 application/json，否则取第一个
+ * SpringDoc 生成的响应媒体类型常写成通配形式，只认 application/json 会丢掉 Schema 与示例
+ */
+export function pickMediaType(content: Record<string, MediaType> | undefined): MediaType | undefined {
+  if (!content) return undefined;
+  return content["application/json"] ?? Object.values(content)[0];
+}
+
 // 示例生成的递归深度与属性数上限，防止超深/超大文档卡死页面
 const MAX_EXAMPLE_DEPTH = 8;
 const MAX_EXAMPLE_PROPERTIES = 24;

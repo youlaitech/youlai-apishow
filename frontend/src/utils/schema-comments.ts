@@ -45,9 +45,29 @@ function collectSchemaComments(
   }
 }
 
-/** 从两空格缩进的格式化 JSON 中解析根对象属性名；嵌套字段、数组值和普通文本返回 null */
-export function jsonLinePropertyKey(line: string): string | null {
-  const match = line.match(/^ {2}("(?:\\.|[^"\\])*")\s*:/);
+/** 收集响应 data 对象的字段说明，兼容外层 code/msg/data 包装与直接返回结构 */
+export function getResponseCommentMap(schema: Schema | undefined, doc: OpenAPIDocument): SchemaCommentMap {
+  if (!schema) return {};
+  let target = schema;
+  if (schema.$ref) {
+    const resolved = resolveRef(schema.$ref, doc);
+    if (resolved) target = resolved;
+  }
+  for (const part of target.allOf || []) {
+    const nested = getResponseCommentMap(part, doc);
+    if (Object.keys(nested).length) return nested;
+  }
+  const data = target.properties?.data;
+  if (data) {
+    const comments = getSchemaCommentMap(data, doc);
+    if (Object.keys(comments).length) return comments;
+  }
+  return getSchemaCommentMap(target, doc);
+}
+
+/** 从指定缩进层级的格式化 JSON 中解析对象属性名；数组值与普通文本返回 null */
+export function jsonLinePropertyKey(line: string, indent = 2): string | null {
+  const match = line.match(new RegExp(`^ {${indent}}("(?:\\\\.|[^"\\\\])*")\\s*:`));
   if (!match) return null;
   try {
     return JSON.parse(match[1]) as string;
