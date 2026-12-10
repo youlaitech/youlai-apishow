@@ -7,7 +7,7 @@
     <parent>
         <groupId>tech.youlai</groupId>
         <artifactId>apishow-parent</artifactId>
-        <version>0.4.1</version>
+        <version>0.4.2</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 

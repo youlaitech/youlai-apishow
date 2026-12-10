@@ -7,7 +7,7 @@
     <!-- BOM: consumers omit module versions -->
     <groupId>tech.youlai</groupId>
     <artifactId>apishow-dependencies</artifactId>
-    <version>0.4.1</version>
+    <version>0.4.2</version>
     <packaging>pom</packaging>
 
     <name>ApiShow Dependencies</name>
